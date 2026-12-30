@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus Meld Public Invoice Generator | Create beautiful business invoices</title>
+<meta name="description" content="Create professional, branded invoices for free. Create a simple invoice and download PDF or PNG. Your logo colors are applied automatically. Your invoice stays in your browser.">
+<meta name="theme-color" content="#e71d3c">
+<link rel="icon" type="image/png" href="./assets/brand.png">
+<link rel="stylesheet" href="./styles.css">
+<script defer src="./engine.js"></script><script defer src="./app.js"></script>
+</head>
+<body>
+<header class="topbar"><div class="nav">
+<a href="./" class="brand"><img src="./assets/brand.png" alt="Nexus Meld logo"><span>Nexus Meld <b>Public</b><small>Invoice Generator</small></span></a>
+<div class="nav-actions"><button type="button" id="site-theme" class="btn ghost" aria-label="Switch to dark website theme"><span id="theme-icon">☾</span> <span id="theme-label">Dark</span></button><a class="btn contact" target="_blank" rel="noopener noreferrer" href="https://wa.me/2349052726558?text=Hello%2C%20I%20would%20like%20to%20create%20a%20website."><span aria-hidden="true">◉</span> Contact me</a></div>
+</div></header>
+<main class="shell">
+<section class="hero simple-hero"><div><h1>Create an <span class="gradient-text">invoice.</span></h1><p>Fill in your details, add your items and download.</p></div><div class="privacy-note">No account needed · Your data stays on your device</div></section>
+<section class="workspace" aria-label="Invoice editor">
+<div class="editor">
+<div class="editor-head"><h2>Invoice details</h2><div class="editor-actions"><a class="btn ghost small mobile-preview" href="#invoice-preview">Preview ↓</a><button class="btn ghost small" type="button" id="reset">New invoice</button></div></div>
+<section class="panel"><div class="panel-title"><span class="section-icon">▣</span><h3>Business & client</h3></div>
+<div class="fields two"><div class="field"><label for="business">Business name</label><input id="business" data-field="business" maxlength="100" placeholder="Your business" required></div><div class="field"><label for="client">Client name</label><input id="client" data-field="client" maxlength="100" placeholder="Client or company" required></div></div>
+<div id="upload-zone" class="upload compact-upload"><img id="logo-thumb" hidden alt="Uploaded business logo"><div class="upload-icon" id="upload-icon" aria-hidden="true">↑</div><div><strong id="upload-label">Business logo (optional)</strong><small>Automatically matches your brand color</small></div><label class="btn ghost small upload-trigger" for="logo-input" tabindex="0">Upload</label><input type="file" id="logo-input" accept="image/png,image/jpeg,image/webp" hidden></div>
+<button type="button" class="text-button" id="remove-logo" hidden>Remove logo</button>
+<details class="optional-group"><summary>Add contact or address details</summary><div class="optional-body fields"><div class="fields two"><div class="field"><label for="businessEmail">Business email</label><input id="businessEmail" data-field="businessEmail" type="email" maxlength="120" placeholder="hello@business.com"></div><div class="field"><label for="businessPhone">Business phone</label><input id="businessPhone" data-field="businessPhone" maxlength="50" placeholder="+234…"></div></div><div class="field"><label for="businessAddress">Business address</label><textarea id="businessAddress" data-field="businessAddress" rows="2" maxlength="180" placeholder="Street, city, country"></textarea></div><div class="field"><label for="taxId">Tax / registration ID</label><input id="taxId" data-field="taxId" maxlength="70" placeholder="Optional"></div><div class="fields two"><div class="field"><label for="clientEmail">Client email</label><input id="clientEmail" data-field="clientEmail" type="email" maxlength="120" placeholder="client@example.com"></div><div class="field"><label for="clientPhone">Client phone</label><input id="clientPhone" data-field="clientPhone" maxlength="50" placeholder="Phone number"></div></div><div class="field"><label for="clientAddress">Client address</label><textarea id="clientAddress" data-field="clientAddress" rows="2" maxlength="180" placeholder="Street, city, country"></textarea></div></div></details>
+</section>
+<section class="panel"><div class="panel-title"><span class="section-icon">☷</span><h3>Items & services</h3></div>
+<div class="field currency-field"><label for="currency">Currency</label><select id="currency" data-field="currency"></select></div><div id="items"></div><button type="button" class="btn ghost full" id="add-item">＋ Add item</button>
+<div class="mini-total"><span>Balance due</span><strong id="balance">—</strong></div>
+<details class="optional-group"><summary>Discount, tax or amount paid</summary><div class="optional-body fields two"><div class="field"><label for="discountType">Discount type</label><select id="discountType" data-field="discountType"><option value="percent">Percentage (%)</option><option value="fixed">Fixed amount</option></select></div><div class="field"><label for="discount">Discount</label><input id="discount" data-field="discount" type="number" min="0" step="0.01"></div><div class="field"><label for="tax">Tax (%)</label><input id="tax" data-field="tax" type="number" min="0" max="100" step="0.01"></div><div class="field"><label for="paid">Amount already paid</label><input id="paid" data-field="paid" type="number" min="0" step="0.01"></div></div></details></section>
+<section class="panel extras-panel"><div class="panel-title"><span class="section-icon">▤</span><h3>Additional details <small>Optional</small></h3></div>
+<details class="optional-group"><summary>Invoice number & dates</summary><div class="optional-body fields"><div class="field"><label for="invoiceNo">Invoice number</label><input id="invoiceNo" maxlength="40" data-field="invoiceNo" required></div><div class="fields two"><div class="field"><label for="issued">Issue date</label><input type="date" id="issued" data-field="issued" required></div><div class="field"><label for="due">Due date</label><input type="date" id="due" data-field="due" required></div></div><div class="field"><label for="project">Project or reference</label><input id="project" data-field="project" maxlength="90" placeholder="Optional"></div></div></details>
+<details class="optional-group"><summary>Payment instructions & notes</summary><div class="optional-body fields"><div class="field"><label for="payment">Payment instructions</label><textarea id="payment" data-field="payment" rows="3" maxlength="600" placeholder="Bank account or payment link…"></textarea></div><div class="field"><label for="notes">Notes / terms</label><textarea id="notes" data-field="notes" rows="2" maxlength="600" placeholder="Optional"></textarea></div></div></details>
+<details class="optional-group draft-group"><summary>Save or restore a draft</summary><div class="optional-body draft-actions"><button type="button" class="btn ghost small" id="save-draft">Save draft</button><button type="button" class="btn ghost small" id="load-draft">Restore</button><button type="button" class="text-button" id="delete-draft">Delete saved draft</button><small>Drafts are stored only on this device.</small></div></details>
+</section>
+<a class="btn primary full mobile-preview bottom-preview" href="#invoice-preview">Preview & download ↓</a>
+</div>
+<aside class="preview" id="invoice-preview" aria-label="Live invoice preview"><div class="preview-toolbar"><div><h2>Invoice preview</h2><p id="page-count">A4 · 1 page</p></div><div class="download-tools"><button type="button" class="btn secondary" id="png" aria-label="Download PNG">↓ PNG</button><button type="button" class="btn primary" id="pdf" aria-label="Download PDF">↓ PDF</button></div></div><div id="preview-pages" class="preview-pages" aria-label="Your invoice preview"></div><p id="status" role="status" aria-live="polite"></p></aside>
+</section>
+<section class="cta"><img src="./assets/brand.png" alt=""><div><h2>Ready for a website of your own?</h2><p>Let’s build a professional website for your business.</p></div><a class="btn primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/2349052726558?text=Hello%2C%20I%20would%20like%20to%20create%20a%20website.">Contact me to create a website ↗</a></section>
+</main>
+<footer><span>© <span id="year"></span> Nexus Meld Public Invoice Generator</span><span>Built for businesses · Browser-only processing</span></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+</body></html>
