@@ -32,3 +32,11 @@ test('editor initializes and switches both invoice and website themes without re
  nodes.get('business').value='Example';nodes.get('business').oninput();frames.shift()();assert.equal(rendered.at(-1).business,'Example');
  nodes.get('remove-logo').onclick();frames.shift()();assert.equal(rendered.at(-1).accent,'#e71d3c');
 });
+test('website logo and favicon are embedded valid PNGs, independent of external asset paths',()=>{
+ const fs=require('node:fs'),html=fs.readFileSync('public/index.html','utf8');
+ const matches=[...html.matchAll(/(?:src|href)="data:image\/png;base64,([A-Za-z0-9+/=]+)"/g)];
+ assert.equal(matches.length,3);
+ for(const m of matches){const png=Buffer.from(m[1],'base64');assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.ok(png.readUInt32BE(16)>=64);assert.ok(png.readUInt32BE(20)>=64);}
+ assert.equal(matches[1][1],matches[2][1]);
+ assert.ok(!html.includes('./assets/brand.png'));
+});
