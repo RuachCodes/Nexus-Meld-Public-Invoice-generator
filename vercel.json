@@ -1,0 +1,12 @@
+{
+  "framework": null,
+  "buildCommand": "node build.cjs",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/invoice.js": { "includeFiles": "public/**" }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/api/invoice" },
+    { "source": "/index.html", "destination": "/api/invoice" }
+  ]
+}
