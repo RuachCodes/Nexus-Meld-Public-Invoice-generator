@@ -29,13 +29,25 @@ const cookie = (name,value,age) =>
 function mac(value) {
   return createHmac('sha256', process.env.SESSION_SECRET).update(value).digest('base64url');
 }
+function identity(id,email,name){
+  const owner=createHash('sha256').update(id).digest('hex');
+  const info={owner,email:String(email||'').trim().toLowerCase(),name:String(name||'').slice(0,80)};
+  return mac(id)+'~'+Buffer.from(JSON.stringify(info)).toString('base64url')+'.'+(now()+lifetime);
+}
+function workspace(action,session){
+  const content=action==='invoice'?editor(session):shell(action==='photo'?'photo':'hub',session);
+  const name=session.name||session.email?.split('@')[0]||'there';
+  const nav=read('navigation.html').replace('%%logout%%',()=>signOut(session))
+    .replace('%%page%%',action).replace('%%name%%',()=>JSON.stringify(name).replaceAll('<','\\u003c'));
+  return content.replace('</script></html>','</script></body></html>').replace('<div class="nav-actions">','<div class="nav-actions"><button class="nm-menu" aria-label="Menu">☰</button>').replace(/<div class="actions"><a href="\/" style="color:inherit">All tools<\/a>.*?<\/div>/,'<div class="actions"><button class="nm-menu" aria-label="Menu">☰</button></div>').replace('</body>',()=>nav+'</body>');
+}
 function getSession(token='') {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const [uid, expiry, sig] = parts;
   const expected = Buffer.from(mac(uid+'.'+expiry));
   if (Buffer.byteLength(sig)!==expected.length || !timingSafeEqual(Buffer.from(sig),expected)) return null;
-  return Number(expiry)>now() ? {uid,expiry:Number(expiry)} : null;
+  return Number(expiry)>now() ? {...(uid.includes('~')?JSON.parse(Buffer.from(uid.split('~')[1],'base64url')):{}),uid:uid.split('~')[0],expiry:Number(expiry)} : null;
 }
 function login(message,action,key,next) {
   const register=action==='register',reset=action==='reset';
@@ -155,7 +167,7 @@ function login(message,action,key,next) {
         const response=await fetch('/api/invoice?action=email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form.elements.remember?.checked?{idToken,remember:true}:{idToken})});
         if(response.status===204){
           try{localStorage.setItem('nexus-session-change',String(Date.now()))}catch{}
-          location.replace('/?action=${next}');return;
+          location.replace('/?action=dashboard');return;
         }
         if(response.status!==403)throw Error();
       }
@@ -181,7 +193,7 @@ function editor({uid,expiry}) {
   return template.replaceAll('Nexus Meld Public Invoice Generator','NexusMeld Tool | Invoice Generator').replace('Nexus Meld <b>Public</b>','NexusMeld <b>Tool</b>').replace('Nexus Meld logo','NexusMeld Tool logo').replace('./styles.css','/styles.css')
     .replace(/<script defer[^\n]+/, '')
     .replace('No account needed · Your data stays on your device',
-      '<a href="/" class="btn ghost small">All tools</a> '+signOut({uid,expiry}))
+      '<a href="/?action=dashboard" class="btn ghost small">Dashboard</a>')
     .replace('</body>',()=>`<script>
     const deadline = ${expiry}000;
     setTimeout(()=>location.replace('/'), Math.max(0,deadline-Date.now()));
@@ -222,7 +234,7 @@ module.exports = async function handler(req,res) {
     res.setHeader('Set-Cookie',[cookie(sessionKey,'',0),cookie(flowKey,'',0)]);
     return change();
   }
-  if(req.method==='GET'&&!action&&!query.has('code')&&!query.has('error')&&!query.has('retry'))return page(200,shell('home',session));
+  if(req.method==='GET'&&!action&&!query.has('code')&&!query.has('error')&&!query.has('retry'))return session?redirect('/?action=dashboard'):page(200,shell('home',session));
   if (!client_id || !client_secret || !secret || secret.length<32) return page(503,'Sign-in is awaiting configuration.');
   const key=process.env.FIREBASE_API_KEY||'', project=process.env.FIREBASE_PROJECT_ID||'';
   const enabled=/^[A-Za-z0-9_-]{10,100}$/.test(key)&&/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project);
@@ -246,18 +258,25 @@ module.exports = async function handler(req,res) {
       if(!user?.localId||user.localId!==claims.sub||user.disabled||!user.email||user.email!==claims.email)
         return page(401,'');
       if(user.emailVerified!==true||claims.email_verified!==true)return page(403,'');
-      const payload=mac('firebase:'+project+':'+user.localId)+'.'+(now()+lifetime);
+      const payload=identity('firebase:'+project+':'+user.localId,user.email,user.displayName);
       const signed=cookie(sessionKey,payload+'.'+mac(payload),lifetime);
       res.setHeader('Set-Cookie',[cookie(flowKey,'',0),req.body.remember===true?signed:signed.split('; Max-Age=')[0]]);
       return page(204,'');
     }catch(e){return page(e instanceof SyntaxError?401:503,'')}
+  }
+  if(action==='funding'){
+    res.setHeader('Content-Type','application/json');
+    if(!session?.owner){res.setHeader('Set-Cookie',cookie(sessionKey,'',0));return page(401,'{}')}
+    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return page(403,'{}');
+    try{return page(200,JSON.stringify(await require('../lib/funding').wallet(session,req.body)))}
+    catch{return page(503,'{}')}
   }
   if(req.method!=='GET') return page(405,'Method not allowed');
   if(action==='start'){
     const state=random(), verifier=random();
     res.setHeader('Set-Cookie',cookie(flowKey,state+'.'+verifier+'.'+next,600));
     const params=new URLSearchParams({client_id,redirect_uri:callback,response_type:'code',
-      scope:'openid email',state,prompt:'select_account',code_challenge_method:'S256',
+      scope:'openid email profile',state,prompt:'select_account',code_challenge_method:'S256',
       code_challenge:createHash('sha256').update(verifier).digest('base64url')});
     return redirect('https://accounts.google.com/o/oauth2/v2/auth?'+params);
   }
@@ -274,12 +293,12 @@ module.exports = async function handler(req,res) {
       if(!token.access_token) throw Error();
       const profile=await google('https://openidconnect.googleapis.com/v1/userinfo',
         {headers:{Authorization:'Bearer '+token.access_token}});
-      if(!profile.sub || profile.email_verified!==true) throw Error();
-      const payload=mac('google:'+profile.sub)+'.'+(now()+lifetime);
+      if(!profile.sub || !profile.email || profile.email_verified!==true) throw Error();
+      const payload=identity('google:'+profile.sub,profile.email,profile.name);
       res.setHeader('Set-Cookie',[clear,cookie(sessionKey,payload+'.'+mac(payload),lifetime)]);
-      return change(destination==='photo'?'/?action=photo':'/?action=invoice');
+      return change('/?action=dashboard');
     }catch{return redirect('/?retry=1')}
   }
-  if(session)return page(200,next==='photo'?shell('photo',session):editor(session));
+  if(session)return page(200,workspace(['invoice','photo','id','wallet','usdt'].includes(action)?action:'dashboard',session));
   return page(200,login(query.has('retry')?'Sign-in was interrupted. Please try again.':'',action,enabled?key:'',next));
 };

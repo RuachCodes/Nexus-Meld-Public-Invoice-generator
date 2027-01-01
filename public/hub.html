@@ -1,0 +1,149 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>NexusMeld Tool</title><link rel="icon" href="%%logo%%">
+<style>
+*{box-sizing:border-box}
+body{--inkNM:#231c2b;--glassNM:#ffffffcf;--accentNM:#cf1136;--mute:#655e6c;--line:#ffffffef;--fill:#faf7fbbd;--bg:#f6f5fa;margin:0;min-height:100vh;font:14px/1.5 system-ui;color:var(--inkNM);background:radial-gradient(ellipse at 0 15%,#ff234326,transparent 43%),radial-gradient(ellipse at 100% 65%,#9375e333,transparent 49%),var(--bg);background-attachment:fixed}
+body.dark{--inkNM:#fff7fb;--glassNM:#251e30ca;--mute:#ccc1d4;--line:#ffffff1c;--bg:#100e18;--fill:#ffffff0b;--accentNM:#ff8297;color-scheme:dark}
+header,.row,.brand,.tile,.back{display:flex;align-items:center;gap:10px}
+header{position:sticky;top:0;z-index:5;background:var(--glassNM);backdrop-filter:blur(24px);padding:12px max(14px,calc((100% - 960px)/2));border-bottom:1px solid var(--line)}
+.brand{font-size:clamp(15px,4.4vw,20px);font-weight:800;letter-spacing:-.8px;margin-right:auto;gap:8px}
+.brand img{width:38px;border-radius:12px}
+a{color:inherit;text-decoration:none}
+button,input,.tile{font:inherit;color:inherit;border:1px solid #89778d29;border-radius:14px;background:var(--fill);padding:12px}
+button,.tile{cursor:pointer;font-weight:650}
+button:disabled{cursor:wait;opacity:.6}
+button:hover,.tile:hover{border-color:var(--accentNM)}
+#mode{display:grid;place-items:center;padding:9px}
+main{width:min(94%,960px);margin:24px auto}
+h1,h2,p{margin:0 0 6px}
+h1{font-size:clamp(21px,5vw,31px);letter-spacing:-.9px;overflow-wrap:anywhere}
+h2{font-size:17px;letter-spacing:-.4px;margin-bottom:14px}
+p,small,label,.back{color:var(--mute);font-size:13px}
+.back{font-weight:600;margin-bottom:16px}
+em{color:var(--accentNM);font-style:normal}
+section,.stat{background:var(--glassNM);border:1px solid var(--line);box-shadow:0 8px 28px #34112a09,inset 0 1px #ffffff26;border-radius:21px;padding:18px;backdrop-filter:blur(20px)}
+.stats,.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.stat{padding:15px;display:grid;gap:6px;overflow-wrap:anywhere}
+.stat strong{font-size:clamp(16px,4vw,22px);letter-spacing:-.5px}
+.stat:first-child{background:linear-gradient(120deg,#a5062c,#ec2346 78%,#ff526a);color:white;position:relative;overflow:hidden}
+.stat:first-child:after{content:'';position:absolute;width:160px;height:160px;border:26px solid #fff1;border-radius:50%;right:-105px;top:-45px}
+.stat:first-child small{color:#fff}
+.badge{width:36px;height:36px;display:grid;place-items:center;background:#eb214117;color:var(--accentNM);border-radius:12px}
+.stat:first-child .badge{background:#fff3;color:white}
+.stat:nth-child(2) .badge{background:#2b87ff21;color:#3580de}
+.stat:nth-child(3) .badge,.coin{background:#18ad7721;color:#18a771}
+.tile{width:100%;text-align:left;margin-top:9px;padding:11px;font-size:14px}
+.tile:after{content:'→';margin-left:auto;color:var(--mute)}
+.box,.notice{background:var(--fill);padding:12px 14px;border-radius:13px;margin:9px 0;border:1px solid #95889920;overflow-wrap:anywhere}
+.box small,.box strong,label,input,section button{display:block;width:100%}
+input{margin:5px 0 12px;font-size:16px}
+.primary{background:#cf1036;color:white;margin-top:14px}
+.row{justify-content:space-between;flex-wrap:wrap}
+.rate,.success{background:#19ac7615;border-color:#1baf7638}
+.rate{font-size:13px;gap:6px}.rate strong{color:#118256}.dark .rate strong{color:#62edbc}
+.notice{font-size:13px;background:#ffaf241c;border-color:#ffaf243d}
+code{font-size:13px;overflow-wrap:anywhere;user-select:all}
+.history{max-height:330px;overflow:auto;overscroll-behavior:contain}
+.history article{padding:12px 0;border-bottom:1px solid #95889930}
+.history small{display:block;margin-top:4px}
+#message:empty{display:none}
+#message{margin:12px 0}
+[hidden]{display:none!important}
+@media(min-width:760px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.cols{align-items:start;gap:18px}.stack{display:grid;gap:16px}}
+@media(max-width:759px){.cols,.stack{display:grid;grid-template-columns:100%;gap:14px}.stats{gap:10px}main{margin-top:16px}.stat{padding:13px}section{padding:15px}.brand img{width:34px}}
+</style></head><body>
+<header><a class="brand" href="/?action=dashboard"><img src="%%logo%%" alt=""> NexusMeld Tool</a><button id="mode" aria-label="Toggle theme"></button><button class="nm-menu" aria-label="Menu">☰</button></header>
+<main><div id="intro"></div><div id="message" role="status"></div><div id="stats"></div><div class="cols"><div id="fund"></div><div id="side" class="stack"></div></div></main>
+%%guard%%
+<script>
+window.renderHub=({page,name,icon,el,link})=>{
+ const coin=page==='usdt',dash=page==='dashboard';
+ function theme(dark){
+  document.body.classList.toggle('dark',dark);
+  el('mode').innerHTML=icon(dark?'sun':'moon');
+  try{localStorage.setItem('nm-dark',String(dark))}catch{}
+ }
+ theme((()=>{try{return localStorage.getItem('nm-dark')==='true'}catch{return false}})());
+ el('mode').onclick=()=>theme(!document.body.classList.contains('dark'));
+ const title={dashboard:'Dashboard',wallet:'Wallet',usdt:'Fund Wallet with USDT',id:'Edit ID'}[page];
+ document.title=title+' | NexusMeld Tool';
+ if(page==='id'){
+  el('intro').innerHTML='<section><h1>Edit ID</h1><p>The ID card editor is coming soon.</p>'+link('dashboard',' Back to dashboard')+'</section>';return;
+ }
+ el('intro').innerHTML=dash?'<h1>Welcome back, <em id="user"></em></h1><p>Here’s your wallet activity and shortcuts.</p>':coin?'<a class="back" href="/?action=wallet">← Back to Fund Wallet</a>':'<div class="row"><h1>Wallet</h1><button id="refresh">↻ Refresh</button></div>';
+ if(dash)el('user').textContent=name.match(/\(@([^)]+)\)$/)?.[1]||name.split(' ')[0];
+ if(el('refresh'))el('refresh').onclick=()=>load();
+ const cash=n=>'₦'+(Number(n)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const tokens=n=>(Number(n)/1e6).toFixed(6)+' USDT';
+ const badge=k=>'<span class="badge '+(k==='usdt'?'coin':'')+'">'+icon(k)+'</span>';
+ const tile=(k,t)=>'<a class="tile" href="/?action='+k+'">'+badge(k)+t+'</a>';
+ const box=(label,val)=>'<div class="box"><small>'+label+'</small><strong>'+val+'</strong></div>';
+ const msg=(s,ok=false)=>{el('message').className=ok?'box success':'notice';el('message').textContent=s};
+ const history='<section><div class="row"><h2>'+(coin?'USDT Funding':'Successful Funding')+' History</h2></div><div class="history" tabindex="0" id="history"></div></section>';
+ const actions='<section><h2>Quick Actions</h2>'+tile('wallet','Fund Wallet')+tile('photo','Edit Photos')+tile('invoice','Create Invoice')+tile('id','Edit ID · Coming soon')+'</section>';
+ if(dash)el('side').innerHTML=actions;
+ el('fund').innerHTML='<section>Loading wallet…</section>';
+ function form(ready){
+  const text=coin?'Generate My USDT Deposit Address':'Generate Virtual Account';
+  if(!ready)return '<p>'+(coin?'USDT deposits':'Bank transfers')+' are currently unavailable.</p>';
+  return '<form id="generate"><label>Full name<input name="full" autocomplete="name" required minlength="2" maxlength="80" placeholder="First and last name"></label>'+
+   (coin?'':'<label>Mobile number<input name="mobile" type="tel" autocomplete="tel" required pattern="(0|234)[789][0-9]{9}" placeholder="08012345678"></label>')+
+   '<button class="primary">'+text+'</button></form>';
+ }
+ function render(d){
+  if(!coin){
+   el('stats').innerHTML='<div class="stats">'+[['wallet','Wallet Balance',cash(d.balance)],['bank','Bank Transfers',cash(d.bank)],['usdt','USDT Credits',cash(d.credited)],['invoice','Successful Deposits',d.count]].map(([k,t,v])=>'<div class="stat">'+badge(k)+'<small>'+t+'</small><strong>'+v+'</strong></div>').join('')+'</div>';
+   el('fund').innerHTML='<section><h2>Fund Wallet</h2>'+(d.account?box('Bank Name','Paga')+box('Account Number',d.account)+box('Account Name','<span id="holder"></span>')+'<button id="copy">Copy account number</button>':'<button class="tile" id="open">'+badge('bank')+'Generate Virtual Account</button><div id="fields" hidden style="margin-top:14px">'+form(d.bankReady)+'</div>')+tile('usdt','Fund with USDT')+'</section>';
+   if(d.account)el('holder').textContent=d.beneficiary;
+   else el('open').onclick=()=>{el('fields').hidden=!el('fields').hidden};
+   if(!dash)el('side').innerHTML=history;
+  }else{
+   el('fund').innerHTML='<section><h2>Fund Wallet with USDT</h2><div class="box row rate">Fixed conversion rate <strong>'+cash(d.rate*100).replace('.00','')+' = 1 USDT</strong></div>'+
+   (d.address?'<div class="box"><small>Your USDT TRC20 (TRON) deposit address</small><code id="address"></code></div><button id="copy">Copy USDT TRC20 Address</button>':form(d.usdtReady))+
+   '<p style="margin-top:15px"><b>Network · USDT TRC20 (TRON)</b><br>Only send USDT on TRON. Other networks may result in lost funds. Confirmed deposits are converted to naira at the rate above.</p>'+
+   (Number(d.remaining)?'<div class="notice">A one-time ₦1,000 fee applies to your first USDT deposit. Any unpaid portion carries over to your next USDT deposit. Remaining fee <b>'+cash(d.remaining)+'</b>.</div>':'')+'</section>';
+   if(d.address)el('address').textContent=d.address;
+   el('side').innerHTML='<section><h2>Your USDT Funding</h2>'+box('Total USDT Funded',tokens(d.funded))+box('Total Naira Credited',cash(d.credited))+'<button id="reload">↻ Refresh</button></section>'+history;
+   el('reload').onclick=()=>load();
+  }
+  if(el('copy'))el('copy').onclick=async e=>{
+   const b=e.currentTarget;
+   try{await navigator.clipboard.writeText(coin?d.address:d.account);b.textContent='Copied ✓'}catch{b.textContent='Select and copy the value above'}
+  };
+  const f=el('generate');
+  if(f){
+   f.elements.full.value=name.split(' (@')[0].includes(' ')?name.split(' (@')[0]:'';
+   f.onsubmit=e=>{e.preventDefault();load({type:coin?'usdt':'bank',name:f.elements.full.value,phone:f.elements.mobile?.value})};
+  }
+  if(!dash)append(d,0);
+ }
+ function append(d,offset){
+  el('more')?.remove();
+  const area=el('history');
+  if(!d.rows.length&&!offset)area.innerHTML='<p>No successful '+(coin?'USDT ':'')+'deposits yet.</p>';
+  d.rows.forEach((r,i)=>{
+   area.insertAdjacentHTML('beforeend','<article><div class="row"><b>'+(offset+i+1)+'. '+(Number(r.micros)?tokens(r.micros):'Bank transfer')+'</b><strong>+'+cash(r.kobo)+'</strong></div><small>'+new Date(r.created).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})+' WAT'+(Number(r.fee)?' · Fee '+cash(r.fee):'')+'</small></article>');
+  });
+  if(d.more){area.insertAdjacentHTML('beforeend','<button id="more">Load more</button>');el('more').onclick=()=>load({offset:offset+d.rows.length})}
+ }
+ let busy=false;
+ async function load(options={}){
+  if(busy)return;
+  busy=true;msg('');
+  const btn=document.querySelector('#generate button');
+  if(btn)btn.disabled=true;
+  try{
+   const r=await fetch('/api/invoice?action=funding',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...options,filter:page})});
+   if(r.status===401){location.replace('/?action=login');return}
+   if(!r.ok)throw Error();
+   const d=await r.json();
+   if(options.offset)append(d,options.offset);else render(d);
+   if(options.type){msg(coin?'Your USDT wallet has been created successfully.':'Your virtual account is ready.',true);scrollTo(0,0)}
+  }catch{
+   if(!el('stats').textContent&&!el('fund').querySelector('button,input'))el('fund').innerHTML='<section><h2>Fund Wallet</h2>'+(coin?'<p>USDT deposits are currently unavailable.</p>':'<button class="tile" disabled>'+badge('bank')+'Generate Virtual Account</button>'+tile('usdt','Fund with USDT'))+'<button id="retry" style="margin-top:12px">Try again</button></section>';
+   if(el('retry'))el('retry').onclick=()=>load();
+   msg(options.type?'Could not confirm creation. Refresh before trying again.':'Wallet unavailable. Please try again later.');
+  }finally{busy=false;if(btn)btn.disabled=false}
+ }
+ load();
+};
+</script></body></html>

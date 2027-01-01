@@ -1,0 +1,49 @@
+<style>
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom))!important}
+#nmbar,#nmpanel,.nm-menu{font:600 14px/1.4 system-ui;color:var(--inkNM,#211f2a);background:var(--glassNM,#ffffffeb);backdrop-filter:blur(24px);border:1px solid #95889928;box-sizing:border-box}
+.nm-menu{cursor:pointer;width:41px;height:41px;border-radius:13px;font-size:21px;display:grid;place-items:center;padding:0}
+#nmbar{position:fixed;inset:auto 0 0;z-index:200;display:flex;justify-content:center;padding:8px 0 calc(7px + env(safe-area-inset-bottom));box-shadow:0 -5px 24px #55132208}
+#nmbar a,#nmpanel a,#nmpanel button{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit;cursor:pointer}
+#nmbar a{flex-direction:column;gap:4px;width:20%;max-width:142px;font-size:clamp(10px,2.7vw,13px);padding:5px 0;opacity:.78}
+#nmbar a[aria-current]{color:var(--accentNM,#cf1035);opacity:1;font-weight:800}
+.nmi{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#nmpanel{position:fixed;margin:0 0 0 auto;height:100dvh;max-height:none;width:min(83vw,340px);padding:18px;box-shadow:-20px 0 80px #18091b22}
+#nmpanel::backdrop{background:#150a2166;backdrop-filter:blur(6px)}
+#nmpanel a,#nmpanel button{border:0;background:#292334;color:white;border-radius:13px;width:100%;min-height:48px;margin:10px 0;font:inherit}
+#nmpanel button{background:#da1539;margin-top:22px}
+#nmpanel #nmclose{width:40px;min-height:40px;font-size:24px;background:#95889926;color:inherit;margin:0 0 25px auto}
+#nmpanel a[aria-current]{background:#970b2e}
+#toast{bottom:90px!important}
+@media print{#nmbar,.nm-menu{display:none!important}}
+</style>
+<nav id="nmbar" aria-label="Tools"></nav>
+<dialog id="nmpanel" aria-label="Main menu"><button id="nmclose" aria-label="Close menu">×</button><strong>NexusMeld Tool</strong><div id="nmlinks"></div>%%logout%%</dialog>
+<script>
+(()=>{
+const page='%%page%%',name=%%name%%;
+const icons={
+ dashboard:'M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z',
+ photo:'M19 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8 M3 17l5-5 5 5 3-3 3 3 M19 2l1 3 3 1-3 1-1 3-1-3-3-1 3-1z M8 9h.1',
+ id:'M2 5h20v14H2z M6 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M5 16q3-5 6 0 M14 10h5 M14 14h4',
+ invoice:'M5 2h14v20l-3-2-4 2-4-2-3 2z M9 7h6 M9 11h6 M9 15h3',
+ wallet:'M20 8H5a2 2 0 0 1 0-4h13v4 M3 6v12a2 2 0 0 0 2 2h15V8 M21 12h-5a2 2 0 0 0 0 4h5z',
+ bank:'M2 9h20L12 3z M5 12v6 M12 12v6 M19 12v6 M2 21h20',
+ usdt:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0 M8 8h8 M12 8v10 M6 12q6 3 12 0',
+ exit:'M10 3H4v18h6 M9 12h12l-4-4 M21 12l-4 4',
+ moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11z',
+ sun:'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0 M12 1v2 M12 21v2 M1 12h2 M21 12h2 M4 4l1 1 M19 19l1 1 M4 20l1-1 M19 5l1-1'
+};
+const icon=k=>'<svg class="nmi" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
+const el=id=>document.getElementById(id),panel=el('nmpanel');
+const link=(k,t)=>'<a href="/?action='+k+'" '+(k===page?'aria-current="page"':'')+'>'+icon(k)+t+'</a>';
+const labels={dashboard:'Dashboard',photo:'Edit Photos',id:'Edit ID',invoice:'Invoice',wallet:'Wallet'};
+const links=Object.entries(labels).map(x=>link(...x)).join('');
+el('nmbar').innerHTML=page==='usdt'?links.replace('action=wallet"','action=wallet" aria-current="page"'):links;
+el('nmlinks').innerHTML=links+link('usdt','Fund with USDT');
+panel.querySelector('form button').innerHTML=icon('exit')+'Log out';
+document.querySelector('.nm-menu').onclick=()=>panel.showModal();
+el('nmclose').onclick=()=>panel.close();
+panel.onclick=e=>{if(e.clientX<panel.getBoundingClientRect().left&&e.target===panel)panel.close()};
+if(window.renderHub)window.renderHub({page,name,icon,el,link});
+})();
+</script>

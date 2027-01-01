@@ -14,7 +14,7 @@ test('login, callback, account isolation, logout and expiry',async t=>{
   assert.match(guest.body,/Continue with Google/);
   assert.doesNotMatch(guest.body,/InvoiceEngine|id="business"/);
   let sub='user1';
-  t.mock.method(global,'fetch',async url=>({ok:true,json:async()=>url.endsWith('/token')?{access_token:'mock'}:{sub,email_verified:true}}));
+  t.mock.method(global,'fetch',async url=>({ok:true,json:async()=>url.endsWith('/token')?{access_token:'mock'}:{sub,email:sub+'@example.com',email_verified:true}}));
   const start=await call('/api/invoice?action=start');
   const flow=start['Set-Cookie'].split(';')[0];
   const state=new URL(start.Location).searchParams.get('state');
@@ -23,6 +23,7 @@ test('login, callback, account isolation, logout and expiry',async t=>{
   assert.equal(fetch.mock.callCount(),0);
   async function signin(){
     const response=await call('/api/invoice?code=x&state='+state,flow);
+    assert.ok(response.body.includes('/?action=dashboard'));
     assert.match(response['Set-Cookie'][1],/HttpOnly; Secure/);
     return response['Set-Cookie'][1].split(';')[0];
   }

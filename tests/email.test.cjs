@@ -92,5 +92,5 @@ test('form actions, mismatch, verification, reset and session exchange in a simu
  await (await setup('login')).submit();
  assert.equal(payloads[0].displayName,'Adé (@ada_works)');
  for(const body of payloads.slice(1))assert.equal(body.displayName,undefined);
- assert.deepEqual(requests,['signUp','VERIFY_EMAIL','PASSWORD_RESET','signInWithPassword','/api/invoice?action=email','/?action=invoice']);
+ assert.deepEqual(requests,['signUp','VERIFY_EMAIL','PASSWORD_RESET','signInWithPassword','/api/invoice?action=email','/?action=dashboard']);
 });
