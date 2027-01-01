@@ -83,11 +83,11 @@ window.renderHub=({page,name,icon,el,link})=>{
  el('mode').onclick=()=>theme(!document.body.classList.contains('dark'));
  if(page==='gate'){
   const a=JSON.parse(el('gate-data').textContent);
-  const offline=a.reason==='offline',limit=a.reason==='limit';
+  const paused=a.reason==='paused',offline=paused||a.reason==='offline',limit=a.reason==='limit';
   const service={photo:'Edit Photos',id:'Edit ID',invoice:'Invoice Generator'}[a.service];
   document.title=service+' | NexusMeld Tool';
-  el('intro').innerHTML='<dialog id="access"><small>'+service+'</small><h2>'+(offline?'Unable to check your plan':limit?'Monthly export limit reached':'Choose a plan to continue')+'</h2><p>'+
-  (limit?'You can still use your other allowances. Renew after '+date(a.expires)+'.':offline?'Please refresh to try again.':'Select a monthly plan to unlock your tools. Edit ID is coming soon.')+'</p>'+
+  el('intro').innerHTML='<dialog id="access"><small>'+service+'</small><h2>'+(paused?'Temporarily paused':offline?'Unable to check your plan':limit?'Monthly export limit reached':'Choose a plan to continue')+'</h2><p>'+
+  (limit?'You can still use your other allowances. Renew after '+date(a.expires)+'.':paused?'This service is temporarily unavailable.':offline?'Please refresh to try again.':'Select a monthly plan to unlock your tools. Edit ID is coming soon.')+'</p>'+
   '<button class="primary" id="proceed">'+(offline?'Try again':'Choose Plan')+'</button><a class="back" style="margin:16px 0 0" href="/?action=dashboard">← Dashboard</a></dialog>';
   const dialog=el('access');dialog.oncancel=()=>location.replace('/?action=dashboard');dialog.showModal();
   el('proceed').onclick=()=>offline?location.reload():location.assign('/?action=plans');
@@ -96,7 +96,7 @@ window.renderHub=({page,name,icon,el,link})=>{
  if(page==='plans'){
   document.title='Choose Plan | NexusMeld Tool';
   el('intro').innerHTML='<a class="back" href="/?action=dashboard">← Dashboard</a><h1>Choose a plan</h1><p>One month, paid from your wallet. Each tool has its own allowance. Edit ID is coming soon.</p>';
-  call({}).then(({m,tiers,balance})=>{
+  call({}).then(({m,tiers,balance,sales})=>{
    if(m)status(m);
    const box=el('stats');
    box.innerHTML='<div class="box row"><strong>Wallet balance</strong><b>'+money(balance)+'</b></div><div class="stats">'+tiers.map((t,i)=>'<section class="plan"><h2>'+t.name+'</h2><strong style="font-size:25px">$'+t.usd+'</strong><p>per month</p><p>'+(t.limit?t.limit+' exports per tool':'Unlimited exports')+'</p><button class="primary" data-tier="'+i+'">Select '+t.name+'</button></section>').join('')+'</div><section id="pay" style="margin-top:15px" hidden></section>';
@@ -107,7 +107,7 @@ window.renderHub=({page,name,icon,el,link})=>{
     pay.hidden=false;
     pay.innerHTML='<h2>'+t.name+' · One month</h2><div class="row"><b>Plan price</b><strong>$'+t.usd+' / '+money(t.cost)+'</strong></div>'+
      '<div class="box row">Wallet balance <strong>'+money(balance)+'</strong></div>'+
-     (m?.active?'<p>Your current plan is active until '+date(m.expires)+'. You can buy again after it expires.</p>':need?
+     (!sales?'<p>Plan purchases are temporarily paused.</p>':m?.active?'<p>Your current plan is active until '+date(m.expires)+'. You can buy again after it expires.</p>':need?
      '<p>Top up at least <b>'+money(need)+' (about $'+(Math.ceil(need*Math.round(Number(t.usd)*100)/t.cost)/100).toFixed(2)+')</b> after any fees. Return here after funding to pay.</p><a class="tile" href="/?action=wallet">Fund Wallet</a>':
      '<p>After payment you’ll have '+money(Number(balance)-t.cost)+' left. No automatic renewal.</p><button class="primary" id="buy">Pay '+money(t.cost)+' from wallet</button>')+'<p id="receipt" role="status"></p>';
     pay.scrollIntoView({block:'nearest'});
@@ -115,7 +115,7 @@ window.renderHub=({page,name,icon,el,link})=>{
      if(!confirm('Pay '+money(t.cost)+' for one month of '+t.name+'?'))return;
      box.querySelectorAll('button').forEach(b=>b.disabled=true);
      try{
-      const d=await call({buy:t.name,request});
+      const d=await call({buy:t.name,request,quoted:t.cost});
       if(!d.ok)return location.reload();
       sessionStorage.removeItem('nm-selection');location.replace('/?action=dashboard');
      }catch{el('receipt').textContent='Could not confirm payment. Refresh and check your plan before retrying.'}
@@ -154,6 +154,7 @@ window.renderHub=({page,name,icon,el,link})=>{
  }
  function render(d){
   if(dash)status(d.membership);
+   if(dash&&d.notice){let n=el('broadcast');if(!n){n=document.createElement('div');n.id='broadcast';n.className='notice';el('intro').append(n)}n.textContent=d.notice}
   if(!coin){
    el('stats').innerHTML='<div class="stats">'+[['wallet','Wallet Balance',cash(d.balance)],['bank','Bank Transfers',cash(d.bank)],['usdt','USDT Converted',cash(d.credited)],['invoice','Successful Deposits',d.count]].map(([k,t,v])=>'<div class="stat">'+badge(k)+'<small>'+t+'</small><strong>'+v+'</strong></div>').join('')+'</div>';
    el('fund').innerHTML='<section><h2>Fund Wallet</h2>'+(d.account?box('Bank Name','Paga')+box('Account Number',d.account)+box('Account Name','<span id="holder"></span>')+'<button id="copy">Copy account number</button>':'<button class="tile" id="open">'+badge('bank')+'Generate Virtual Account</button><div id="fields" hidden style="margin-top:14px">'+form(d.bankReady)+'</div>')+tile('usdt','Fund with USDT')+'</section>';

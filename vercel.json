@@ -6,6 +6,7 @@
     "api/invoice.js": { "includeFiles": "public/**" }
   },
   "rewrites": [
+    { "source": "/MisterNexusAdminL", "destination": "/api/invoice?action=admin" },
     { "source": "/", "destination": "/api/invoice" },
     { "source": "/index.html", "destination": "/api/invoice" }
   ]

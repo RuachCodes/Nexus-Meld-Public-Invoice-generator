@@ -57,7 +57,13 @@ function workspace(action,session,access=null){
     function stop(){if(performance.now()>=end||Date.now()>=${access.expires}){document.body.inert=true;location.replace('/?action=plans')}}
     setInterval(stop,500);addEventListener('focus',stop);document.addEventListener('visibilitychange',stop);
     document.addEventListener('click',stop,true);})();</script>`:'';
-  return content.replace('</script></html>','</script></body></html>').replace('<div class="nav-actions">','<div class="nav-actions"><button class="nm-menu" aria-label="Menu">☰</button>').replace(/<div class="actions"><a href="\/" style="color:inherit">All tools<\/a>.*?<\/div>/,'<div class="actions"><button class="nm-menu" aria-label="Menu">☰</button></div>').replace('</body>',()=>extra+nav+'</body>');
+  const support=session.support?`<div style="position:fixed;bottom:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;z-index:100000;background:#25172b;color:white;border-radius:12px;padding:10px;font:600 13px system-ui">Support preview · Read only <button id="exitView">Exit preview</button></div><script>
+   document.getElementById('exitView').onclick=async()=>{await fetch('/api/invoice?action=admin',{method:'POST',headers:{'Content-Type':'application/json','X-NM-Admin':'${session.csrf}'},body:JSON.stringify({op:'exit',request:crypto.randomUUID()})});location.replace('/MisterNexusAdminL')};
+   const protect=()=>{for(const el of document.querySelectorAll('#generate button,#buy,#open,#pdf,#png,#save')){if(!el.disabled)el.disabled=true}};
+   protect();new MutationObserver(protect).observe(document.body,{childList:true,subtree:true});
+   window.nmExport=async()=>{alert('Downloads are disabled in support preview.');return false};
+   </script>`:'';
+  return content.replace('</script></html>','</script></body></html>').replace('<div class="nav-actions">','<div class="nav-actions"><button class="nm-menu" aria-label="Menu">☰</button>').replace(/<div class="actions"><a href="\/" style="color:inherit">All tools<\/a>.*?<\/div>/,'<div class="actions"><button class="nm-menu" aria-label="Menu">☰</button></div>').replace('</body>',()=>extra+nav+support+'</body>');
 }
 function getSession(token='') {
   const parts = token.split('.');
@@ -244,7 +250,44 @@ module.exports = async function handler(req,res) {
   const cookies=Object.fromEntries((req.headers.cookie||'').split(/; */).map(c=>c.split('=')));
   const action=query.get('action');
   const next=['invoice','photo'].includes(action)?action:query.get('next')==='photo'?'photo':'invoice';
-  const session=secret?.length>=32?getSession(cookies[sessionKey]):null;
+  let session=secret?.length>=32?getSession(cookies[sessionKey]):null;
+  const admin=require('../lib/admin'),route='/MisterNexusAdminL',adminKey='__Host-nm-admin',token=cookies[adminKey];
+  const adminCookie=(v,age)=>cookie(adminKey,v,age).replace('SameSite=Lax','SameSite=Strict');
+  const viewKey='__Host-nm-support';
+  const endView=adminCookie('',0).replace(adminKey,viewKey);
+  const csrfAdmin=()=>mac('admin:'+token);
+  if(action==='admin'||new URL(req.url,origin).pathname===route){
+   if(!client_id||!client_secret||!secret||secret.length<32||!process.env.ADMIN_GOOGLE_EMAIL?.trim())return page(503,'Admin access is not configured.');
+   try{
+    if(req.method==='GET'){
+     const a=await admin.session(token);
+     res.setHeader('X-Robots-Tag','noindex, nofollow');
+     return page(200,read('admin.html').replace('%%logo%%',logo).replace('%%auth%%',()=>JSON.stringify(a?{actor:a.actor,csrf:csrfAdmin(),live:a.live,remaining:Math.max(0,+new Date(a.expires)-Date.now())}:null).replaceAll('<','\\u003c')));
+    }
+    res.setHeader('Content-Type','application/json');
+    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json'||!token||req.headers['x-nm-admin']!==csrfAdmin())return page(403,'{}');
+    const result=await admin.run(token,req.body||{});
+    if(result.expired)return page(401,'{}');
+    if(result.ok){
+     if(req.body.op==='support')res.setHeader('Set-Cookie',adminCookie('1',1800).replace(adminKey,viewKey));
+     if(req.body.op==='exit')res.setHeader('Set-Cookie',endView);
+     if(req.body.op==='logout')res.setHeader('Set-Cookie',[endView,adminCookie('',0)]);
+    }
+    return page(200,JSON.stringify(result));
+   }catch(e){return page(503,req.method==='GET'?'Admin temporarily unavailable.':JSON.stringify({error:e.safe||'Unable to complete this action. Refresh and check activity.'}))}
+  }
+  if(cookies[viewKey]&& !['admin-start','start','email'].includes(action)&&!query.has('code')){
+   try{session=await admin.view(token)}catch{return page(503,'Support session unavailable.')}
+   if(!session||action==='logout'){
+    res.setHeader('Set-Cookie',endView);
+    return redirect(route);
+   }
+   session.csrf=csrfAdmin();
+   if(req.method!=='GET'&&!(action==='funding'&&!req.body?.type||action==='membership'&&!req.body?.buy&&!req.body?.service))return page(403,'{}');
+  }else if(session?.owner && action!=='logout' && (process.env.DATABASE_URL||process.env.NEXUSMELD_DB_DATABASE_URL)&&!query.has('code')&&action!=='admin-start'){
+   try{if(await admin.register(session))return page(403,'Account suspended. <form method="post" action="/api/invoice?action=logout"><button>Sign out</button></form>')}
+   catch{return page(503,'Account check unavailable. Please try again.')}
+  }
   if(req.method==='POST' && action==='logout'){
     const from=req.headers.origin;
     const validToken=session && req.body?.csrf===mac('logout:'+session.uid+':'+session.expiry);
@@ -294,7 +337,8 @@ module.exports = async function handler(req,res) {
       const result=await membership(session,{service,exportFile:true,ticket:request});
       return page(200,JSON.stringify(result));
      }
-     return page(200,JSON.stringify(await membership(session,{buy,request})));
+     if(buy&&!Number.isSafeInteger(req.body.quoted))return page(400,'{}');
+     return page(200,JSON.stringify(await membership(session,{buy,request,quoted:req.body?.quoted})));
     }catch{return page(503,'{}')}
   }
   if(action==='funding'){
@@ -305,9 +349,9 @@ module.exports = async function handler(req,res) {
     catch{return page(503,'{}')}
   }
   if(req.method!=='GET') return page(405,'Method not allowed');
-  if(action==='start'){
+  if(action==='start'||action==='admin-start'){
     const state=random(), verifier=random();
-    res.setHeader('Set-Cookie',cookie(flowKey,state+'.'+verifier+'.'+next,600));
+    res.setHeader('Set-Cookie',cookie(flowKey,state+'.'+verifier+'.'+(action==='admin-start'?'admin':next),600));
     const params=new URLSearchParams({client_id,redirect_uri:callback,response_type:'code',
       scope:'openid email profile',state,prompt:'select_account',code_challenge_method:'S256',
       code_challenge:createHash('sha256').update(verifier).digest('base64url')});
@@ -318,7 +362,7 @@ module.exports = async function handler(req,res) {
     const clear=cookie(flowKey,'',0);
     res.setHeader('Set-Cookie',clear);
     if(!state || !code_verifier || state!==query.get('state') || !query.get('code') || query.has('error'))
-      return redirect('/?retry=1');
+      return redirect(destination==='admin'?route+'?denied=1':'/?retry=1');
     try{
       const token=await google('https://oauth2.googleapis.com/token',{method:'POST',
         body:new URLSearchParams({client_id,client_secret,redirect_uri:callback,grant_type:'authorization_code',
@@ -327,10 +371,16 @@ module.exports = async function handler(req,res) {
       const profile=await google('https://openidconnect.googleapis.com/v1/userinfo',
         {headers:{Authorization:'Bearer '+token.access_token}});
       if(!profile.sub || !profile.email || profile.email_verified!==true) throw Error();
+      if(destination==='admin'){
+        const value=await admin.login(profile);
+        if(!value)return redirect(route+'?denied=1');
+        res.setHeader('Set-Cookie',[clear,endView,adminCookie(value,1800)]);
+        return change(route);
+      }
       const payload=identity('google:'+profile.sub,profile.email,profile.name);
       res.setHeader('Set-Cookie',[clear,cookie(sessionKey,payload+'.'+mac(payload),lifetime)]);
       return change('/?action=dashboard');
-    }catch{return redirect('/?retry=1')}
+    }catch{return redirect(destination==='admin'?route+'?denied=1':'/?retry=1')}
   }
   if(session && ['invoice','photo','id'].includes(action)){
     let access={reason:'offline'};
