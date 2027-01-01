@@ -73,9 +73,9 @@ async function exportFile(kind){
  const snapshot=JSON.parse(JSON.stringify(data)),image=logoImage,name=(snapshot.invoiceNo||'invoice').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,70)||'invoice';
  try{await new Promise(r=>setTimeout(r,30));const pages=E.buildPages(snapshot,image,2.5);
   if(kind==='pdf'){const imgs=[];for(const page of pages){const blob=await canvasBlob(page,'image/jpeg',.96);imgs.push({width:page.width,height:page.height,bytes:new Uint8Array(await blob.arrayBuffer())});}
-   const pdf=E.pdfBytes(imgs);download(new Blob([pdf],{type:'application/pdf'}),name+'.pdf');
+   const pdf=E.pdfBytes(imgs);const blob=new Blob([pdf],{type:'application/pdf'});if(!await window.nmExport(()=>download(blob,name+'.pdf'))){$('status').textContent='Export paused.';return}
   }else{let cv=pages[0];if(pages.length>1){const scale=Math.min(1,Math.sqrt(24000000/(pages[0].width*pages[0].height*pages.length)),16000/(pages[0].height*pages.length));cv=document.createElement('canvas');cv.width=Math.max(1,Math.floor(pages[0].width*scale));const h=Math.max(1,Math.floor(pages[0].height*scale));cv.height=h*pages.length;const ctx=cv.getContext('2d');for(const [i,p] of pages.entries())ctx.drawImage(p,0,i*h,cv.width,h);}
-   download(await canvasBlob(cv),name+'.png');}
+   const blob=await canvasBlob(cv);if(!await window.nmExport(()=>download(blob,name+'.png'))){$('status').textContent='Export paused.';return}}
   $('status').textContent=kind.toUpperCase()+' download ready.';toast('Your invoice has been exported.');
  }catch(e){console.error(e);$('status').textContent='Export failed. Try a shorter invoice or a different format.';toast('Unable to export. Please try again.');}finally{exporting=false;$('pdf').disabled=$('png').disabled=false;}
 }

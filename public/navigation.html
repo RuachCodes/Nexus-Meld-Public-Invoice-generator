@@ -15,6 +15,9 @@ body{padding-bottom:calc(86px + env(safe-area-inset-bottom))!important}
 #nmpanel a[aria-current]{background:#970b2e}
 #toast{bottom:90px!important}
 @media print{#nmbar,.nm-menu{display:none!important}}
+.nm-plans{font:700 13px system-ui;background:#cb1035;color:#fff!important;text-decoration:none;border-radius:12px;padding:11px;white-space:nowrap}
+@media(max-width:500px){header:has(.nm-plans){gap:6px;padding-inline:9px}header .nm-plans{font-size:11px;padding:10px 8px}header:has(.nm-plans) .brand{font-size:14px;gap:5px}}
+@media(max-width:370px){header:has(.nm-plans) .brand img{display:none}}
 </style>
 <nav id="nmbar" aria-label="Tools"></nav>
 <dialog id="nmpanel" aria-label="Main menu"><button id="nmclose" aria-label="Close menu">×</button><strong>NexusMeld Tool</strong><div id="nmlinks"></div>%%logout%%</dialog>
@@ -39,7 +42,9 @@ const link=(k,t)=>'<a href="/?action='+k+'" '+(k===page?'aria-current="page"':''
 const labels={dashboard:'Dashboard',photo:'Edit Photos',id:'Edit ID',invoice:'Invoice',wallet:'Wallet'};
 const links=Object.entries(labels).map(x=>link(...x)).join('');
 el('nmbar').innerHTML=page==='usdt'?links.replace('action=wallet"','action=wallet" aria-current="page"'):links;
-el('nmlinks').innerHTML=links+link('usdt','Fund with USDT');
+const menu=document.querySelector('.nm-menu');
+menu.insertAdjacentHTML('beforebegin','<a class="nm-plans" href="/?action=plans">Choose Plan</a>');
+el('nmlinks').innerHTML='<a href="/?action=plans">Choose Plan</a>'+links+link('usdt','Fund with USDT');
 panel.querySelector('form button').innerHTML=icon('exit')+'Log out';
 document.querySelector('.nm-menu').onclick=()=>panel.showModal();
 el('nmclose').onclick=()=>panel.close();

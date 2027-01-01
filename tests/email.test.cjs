@@ -39,6 +39,7 @@ test('invalid, unverified, mismatched or disabled user cannot sign in',async t=>
  assert.equal((await call(token({sub:'other'}))).statusCode,401);
 });
 test('verified user receives signed session, distinct drafts and logout',async t=>{
+  t.mock.method(require('../lib/funding'),'membership',async()=>({ok:true,expires:Date.now()+60000}));
  let id='abc';
  t.mock.method(global,'fetch',async()=>({ok:true,json:async()=>({users:[{emailVerified:true,localId:id,email:claims.email}]})}));
  async function signIn(){

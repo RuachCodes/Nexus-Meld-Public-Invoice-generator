@@ -7,6 +7,7 @@ async function call(url='/?action=invoice',cookie='',method='GET',origin='https:
   return res;
 }
 test('login, callback, account isolation, logout and expiry',async t=>{
+ t.mock.method(require('../lib/funding'),'membership',async()=>({ok:true,expires:Date.now()+60000}));
   delete process.env.SESSION_SECRET;
   assert.equal((await call()).statusCode,503);
   Object.assign(process.env,{GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',SESSION_SECRET:'a'.repeat(40)});
@@ -45,7 +46,8 @@ test('login, callback, account isolation, logout and expiry',async t=>{
   t.mock.method(Date,'now',()=>future);
   assert.equal((await call('/?action=invoice',session)).body,guest.body);
 });
-test('public home, private tools and domain support',async()=>{
+test('public home, private tools and domain support',async t=>{
+ t.mock.method(require('../lib/funding'),'membership',async()=>({ok:true,expires:Date.now()+60000}));
  const sessionSecret='a'.repeat(40);
  Object.assign(process.env,{GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',SESSION_SECRET:sessionSecret});
  async function visit(url,host='nexusmeld.vercel.app',origin,body,cookie=''){
@@ -62,6 +64,11 @@ test('public home, private tools and domain support',async()=>{
  assert.equal(new URL(start.Location).searchParams.get('redirect_uri'),'https://nexusmeld.vercel.app/api/invoice');
  const id='test.'+(Math.floor(Date.now()/1000)+600);
  const cookie='__Host-nexus='+id+'.'+require('node:crypto').createHmac('sha256',sessionSecret).update(id).digest('base64url');
+ const access=require('../lib/funding').membership.mock;
+ access.mockImplementationOnce(async()=>({reason:'plan'}));
+ const locked=await visit('/?action=photo',undefined,undefined,null,cookie);
+ assert.match(locked.body,/Choose a plan to continue/);
+ assert.doesNotMatch(locked.body,/function swap/);
  const photo=await visit('/?action=photo',undefined,undefined,null,cookie);
  assert.match(photo.body,/function swap/);
  assert.equal(photo['Referrer-Policy'],'same-origin');

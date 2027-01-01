@@ -11,7 +11,7 @@ function signOut(session){
   return `<form style="display:inline" action="/api/invoice?action=logout" method="post"><input type="hidden" name="csrf" value="${mac('logout:'+session.uid+':'+session.expiry)}"><button class="btn ghost small">Sign out</button></form>`;
 }
 function shell(name,session){
-  return read(name+'.html').replaceAll('%%logo%%',logo)
+  return read(name+'.html').replace('%%studio%%',()=>read('studio.js')).replaceAll('%%logo%%',logo)
     .replaceAll('%%account%%',session?signOut(session):'<a class="btn" href="/?action=login">Sign in</a>')
     .replace('%%guard%%',session?`<script>
     const deadline=${session.expiry}000;
@@ -34,12 +34,30 @@ function identity(id,email,name){
   const info={owner,email:String(email||'').trim().toLowerCase(),name:String(name||'').slice(0,80)};
   return mac(id)+'~'+Buffer.from(JSON.stringify(info)).toString('base64url')+'.'+(now()+lifetime);
 }
-function workspace(action,session){
+function workspace(action,session,access=null){
   const content=action==='invoice'?editor(session):shell(action==='photo'?'photo':'hub',session);
   const name=session.name||session.email?.split('@')[0]||'there';
   const nav=read('navigation.html').replace('%%logout%%',()=>signOut(session))
     .replace('%%page%%',action).replace('%%name%%',()=>JSON.stringify(name).replaceAll('<','\\u003c'));
-  return content.replace('</script></html>','</script></body></html>').replace('<div class="nav-actions">','<div class="nav-actions"><button class="nm-menu" aria-label="Menu">☰</button>').replace(/<div class="actions"><a href="\/" style="color:inherit">All tools<\/a>.*?<\/div>/,'<div class="actions"><button class="nm-menu" aria-label="Menu">☰</button></div>').replace('</body>',()=>nav+'</body>');
+  const extra=access?.ok?`<script>(()=>{const endpoint='/api/invoice?action=membership';
+    window.nmExport=async save=>{
+     try{
+      const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service:'${action}',request:crypto.randomUUID()})});
+      if(r.status===401){location.replace('/');return false}
+      if(!r.ok)throw Error();
+      const result=await r.json();
+      if(!result.ok){
+       if(confirm((result.reason==='limit'?'Monthly export limit reached.':'Choose a plan to continue.')+' Open plans?'))location.assign('/?action=plans');
+       return false;
+      }
+     }catch{alert('Could not verify your allowance. Check your dashboard before trying again.');return false}
+     save();return true;
+    };
+    const end=performance.now()+${Math.max(0,access.expires-Date.now())};
+    function stop(){if(performance.now()>=end||Date.now()>=${access.expires}){document.body.inert=true;location.replace('/?action=plans')}}
+    setInterval(stop,500);addEventListener('focus',stop);document.addEventListener('visibilitychange',stop);
+    document.addEventListener('click',stop,true);})();</script>`:'';
+  return content.replace('</script></html>','</script></body></html>').replace('<div class="nav-actions">','<div class="nav-actions"><button class="nm-menu" aria-label="Menu">☰</button>').replace(/<div class="actions"><a href="\/" style="color:inherit">All tools<\/a>.*?<\/div>/,'<div class="actions"><button class="nm-menu" aria-label="Menu">☰</button></div>').replace('</body>',()=>extra+nav+'</body>');
 }
 function getSession(token='') {
   const parts = token.split('.');
@@ -264,6 +282,21 @@ module.exports = async function handler(req,res) {
       return page(204,'');
     }catch(e){return page(e instanceof SyntaxError?401:503,'')}
   }
+  if(action==='membership'){
+    res.setHeader('Content-Type','application/json');
+    if(!session?.owner)return page(401,'{}');
+    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return page(403,'{}');
+    const {service,buy,request}=req.body||{};
+    try{
+     const membership=require('../lib/funding').membership;
+     if(service){
+      if(!['invoice','photo','id'].includes(service))return page(400,'{}');
+      const result=await membership(session,{service,exportFile:true,ticket:request});
+      return page(200,JSON.stringify(result));
+     }
+     return page(200,JSON.stringify(await membership(session,{buy,request})));
+    }catch{return page(503,'{}')}
+  }
   if(action==='funding'){
     res.setHeader('Content-Type','application/json');
     if(!session?.owner){res.setHeader('Set-Cookie',cookie(sessionKey,'',0));return page(401,'{}')}
@@ -299,6 +332,14 @@ module.exports = async function handler(req,res) {
       return change('/?action=dashboard');
     }catch{return redirect('/?retry=1')}
   }
-  if(session)return page(200,workspace(['invoice','photo','id','wallet','usdt'].includes(action)?action:'dashboard',session));
+  if(session && ['invoice','photo','id'].includes(action)){
+    let access={reason:'offline'};
+    try{
+      access=await require('../lib/funding').membership(session,{service:action});
+    }catch{}
+    if(access.ok)return page(200,workspace(action,session,access));
+    return page(200,workspace('gate',session).replace('%%gate%%',()=>JSON.stringify({service:action,...access})));
+  }
+  if(session)return page(200,workspace(['wallet','usdt','plans'].includes(action)?action:'dashboard',session));
   return page(200,login(query.has('retry')?'Sign-in was interrupted. Please try again.':'',action,enabled?key:'',next));
 };

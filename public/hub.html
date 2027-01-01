@@ -50,13 +50,30 @@ code{font-size:13px;overflow-wrap:anywhere;user-select:all}
 [hidden]{display:none!important}
 @media(min-width:760px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.cols{align-items:start;gap:18px}.stack{display:grid;gap:16px}}
 @media(max-width:759px){.cols,.stack{display:grid;grid-template-columns:100%;gap:14px}.stats{gap:10px}main{margin-top:16px}.stat{padding:13px}section{padding:15px}.brand img{width:34px}}
+#access{width:min(92%,400px);background:var(--glassNM);color:inherit;padding:26px;border:1px solid var(--line);border-radius:24px;backdrop-filter:blur(26px);box-shadow:0 18px 80px #24132722}#access::backdrop{background:#22142330;backdrop-filter:blur(7px)}#access button,.plan button,#buy{width:100%;padding:11px}#access h2{font-size:22px;margin-top:6px}.plan{padding:14px}.plan button{padding:10px 4px;font-size:13px}.plan strong{color:var(--accentNM)}
 </style></head><body>
 <header><a class="brand" href="/?action=dashboard"><img src="%%logo%%" alt=""> NexusMeld Tool</a><button id="mode" aria-label="Toggle theme"></button><button class="nm-menu" aria-label="Menu">☰</button></header>
-<main><div id="intro"></div><div id="message" role="status"></div><div id="stats"></div><div class="cols"><div id="fund"></div><div id="side" class="stack"></div></div></main>
-%%guard%%
+<main><div id="intro"></div><div id="message" role="status"></div><div id="membership"></div><div id="stats"></div><div class="cols"><div id="fund"></div><div id="side" class="stack"></div></div></main>
+%%guard%%<script type="application/json" id="gate-data">%%gate%%</script>
 <script>
 window.renderHub=({page,name,icon,el,link})=>{
- const coin=page==='usdt',dash=page==='dashboard';
+ const date=t=>new Date(t).toLocaleString('en-NG',{timeZone:'Africa/Lagos',dateStyle:'medium',timeStyle:'short'})+' WAT';
+ const money=k=>'₦'+(Number(k)/100).toLocaleString('en-NG',{minimumFractionDigits:2});
+ async function call(body){
+  const r=await fetch('/api/invoice?action=membership',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===401)location.replace('/');
+  if(!r.ok)throw Error();
+  return r.json();
+ }
+ function status(m){
+  const target=el('membership');
+  if(!m){target.innerHTML='<a class="tile" href="/?action=plans">Choose a plan to start using your tools</a>';return}
+  const remaining=n=>m.quota?(m.quota-n)+' of '+m.quota:'Unlimited';
+  const notice=!m.active?'Your plan expired. Choose a plan to continue.':m.days===0?'Your plan expires today.':m.days===7||m.days===3?'Your plan expires in '+m.days+' days.':'';
+  target.innerHTML='<section style="margin-top:14px">'+(notice?'<div class="notice" role="alert">'+notice+'</div>':'')+
+  '<div class="row"><strong>'+m.tier+'</strong><small>'+(m.active?'Expires ':'Expired ')+date(m.expires)+'</small></div>'+
+  (m.active?'<p style="margin-top:9px">Remaining exports</p><div class="row"><span>Photos · '+remaining(m.photo)+'</span><span>Invoices · '+remaining(m.invoice)+'</span><span>Edit ID · Coming soon</span></div>':'<a class="tile" href="/?action=plans">Choose Plan</a>')+'</section>';
+ }
  function theme(dark){
   document.body.classList.toggle('dark',dark);
   el('mode').innerHTML=icon(dark?'sun':'moon');
@@ -64,6 +81,52 @@ window.renderHub=({page,name,icon,el,link})=>{
  }
  theme((()=>{try{return localStorage.getItem('nm-dark')==='true'}catch{return false}})());
  el('mode').onclick=()=>theme(!document.body.classList.contains('dark'));
+ if(page==='gate'){
+  const a=JSON.parse(el('gate-data').textContent);
+  const offline=a.reason==='offline',limit=a.reason==='limit';
+  const service={photo:'Edit Photos',id:'Edit ID',invoice:'Invoice Generator'}[a.service];
+  document.title=service+' | NexusMeld Tool';
+  el('intro').innerHTML='<dialog id="access"><small>'+service+'</small><h2>'+(offline?'Unable to check your plan':limit?'Monthly export limit reached':'Choose a plan to continue')+'</h2><p>'+
+  (limit?'You can still use your other allowances. Renew after '+date(a.expires)+'.':offline?'Please refresh to try again.':'Select a monthly plan to unlock your tools. Edit ID is coming soon.')+'</p>'+
+  '<button class="primary" id="proceed">'+(offline?'Try again':'Choose Plan')+'</button><a class="back" style="margin:16px 0 0" href="/?action=dashboard">← Dashboard</a></dialog>';
+  const dialog=el('access');dialog.oncancel=()=>location.replace('/?action=dashboard');dialog.showModal();
+  el('proceed').onclick=()=>offline?location.reload():location.assign('/?action=plans');
+  return;
+ }
+ if(page==='plans'){
+  document.title='Choose Plan | NexusMeld Tool';
+  el('intro').innerHTML='<a class="back" href="/?action=dashboard">← Dashboard</a><h1>Choose a plan</h1><p>One month, paid from your wallet. Each tool has its own allowance. Edit ID is coming soon.</p>';
+  call({}).then(({m,tiers,balance})=>{
+   if(m)status(m);
+   const box=el('stats');
+   box.innerHTML='<div class="box row"><strong>Wallet balance</strong><b>'+money(balance)+'</b></div><div class="stats">'+tiers.map((t,i)=>'<section class="plan"><h2>'+t.name+'</h2><strong style="font-size:25px">$'+t.usd+'</strong><p>per month</p><p>'+(t.limit?t.limit+' exports per tool':'Unlimited exports')+'</p><button class="primary" data-tier="'+i+'">Select '+t.name+'</button></section>').join('')+'</div><section id="pay" style="margin-top:15px" hidden></section>';
+   const request=crypto.randomUUID();
+   function choose(i){
+    const t=tiers[i],need=Math.max(0,t.cost-Number(balance)),pay=el('pay');
+    sessionStorage.setItem('nm-selection',String(i));
+    pay.hidden=false;
+    pay.innerHTML='<h2>'+t.name+' · One month</h2><div class="row"><b>Plan price</b><strong>$'+t.usd+' / '+money(t.cost)+'</strong></div>'+
+     '<div class="box row">Wallet balance <strong>'+money(balance)+'</strong></div>'+
+     (m?.active?'<p>Your current plan is active until '+date(m.expires)+'. You can buy again after it expires.</p>':need?
+     '<p>Top up at least <b>'+money(need)+' (about $'+(Math.ceil(need*Math.round(Number(t.usd)*100)/t.cost)/100).toFixed(2)+')</b> after any fees. Return here after funding to pay.</p><a class="tile" href="/?action=wallet">Fund Wallet</a>':
+     '<p>After payment you’ll have '+money(Number(balance)-t.cost)+' left. No automatic renewal.</p><button class="primary" id="buy">Pay '+money(t.cost)+' from wallet</button>')+'<p id="receipt" role="status"></p>';
+    pay.scrollIntoView({block:'nearest'});
+    if(el('buy'))el('buy').onclick=async()=>{
+     if(!confirm('Pay '+money(t.cost)+' for one month of '+t.name+'?'))return;
+     box.querySelectorAll('button').forEach(b=>b.disabled=true);
+     try{
+      const d=await call({buy:t.name,request});
+      if(!d.ok)return location.reload();
+      sessionStorage.removeItem('nm-selection');location.replace('/?action=dashboard');
+     }catch{el('receipt').textContent='Could not confirm payment. Refresh and check your plan before retrying.'}
+    };
+   }
+   box.querySelectorAll('[data-tier]').forEach(b=>b.onclick=()=>choose(Number(b.dataset.tier)));
+   const last=sessionStorage.getItem('nm-selection');if(!m?.active&&/^[0-3]$/.test(last))choose(Number(last));
+  }).catch(()=>el('message').textContent='Could not load your plan. Refresh to try again.');
+  return;
+ }
+ const coin=page==='usdt',dash=page==='dashboard';
  const title={dashboard:'Dashboard',wallet:'Wallet',usdt:'Fund Wallet with USDT',id:'Edit ID'}[page];
  document.title=title+' | NexusMeld Tool';
  if(page==='id'){
@@ -90,16 +153,17 @@ window.renderHub=({page,name,icon,el,link})=>{
    '<button class="primary">'+text+'</button></form>';
  }
  function render(d){
+  if(dash)status(d.membership);
   if(!coin){
-   el('stats').innerHTML='<div class="stats">'+[['wallet','Wallet Balance',cash(d.balance)],['bank','Bank Transfers',cash(d.bank)],['usdt','USDT Credits',cash(d.credited)],['invoice','Successful Deposits',d.count]].map(([k,t,v])=>'<div class="stat">'+badge(k)+'<small>'+t+'</small><strong>'+v+'</strong></div>').join('')+'</div>';
+   el('stats').innerHTML='<div class="stats">'+[['wallet','Wallet Balance',cash(d.balance)],['bank','Bank Transfers',cash(d.bank)],['usdt','USDT Converted',cash(d.credited)],['invoice','Successful Deposits',d.count]].map(([k,t,v])=>'<div class="stat">'+badge(k)+'<small>'+t+'</small><strong>'+v+'</strong></div>').join('')+'</div>';
    el('fund').innerHTML='<section><h2>Fund Wallet</h2>'+(d.account?box('Bank Name','Paga')+box('Account Number',d.account)+box('Account Name','<span id="holder"></span>')+'<button id="copy">Copy account number</button>':'<button class="tile" id="open">'+badge('bank')+'Generate Virtual Account</button><div id="fields" hidden style="margin-top:14px">'+form(d.bankReady)+'</div>')+tile('usdt','Fund with USDT')+'</section>';
    if(d.account)el('holder').textContent=d.beneficiary;
    else el('open').onclick=()=>{el('fields').hidden=!el('fields').hidden};
    if(!dash)el('side').innerHTML=history;
   }else{
-   el('fund').innerHTML='<section><h2>Fund Wallet with USDT</h2><div class="box row rate">Fixed conversion rate <strong>'+cash(d.rate*100).replace('.00','')+' = 1 USDT</strong></div>'+
+   el('fund').innerHTML='<section><h2>Fund Wallet with USDT</h2>'+
    (d.address?'<div class="box"><small>Your USDT TRC20 (TRON) deposit address</small><code id="address"></code></div><button id="copy">Copy USDT TRC20 Address</button>':form(d.usdtReady))+
-   '<p style="margin-top:15px"><b>Network · USDT TRC20 (TRON)</b><br>Only send USDT on TRON. Other networks may result in lost funds. Confirmed deposits are converted to naira at the rate above.</p>'+
+   '<p style="margin-top:15px"><b>Network · USDT TRC20 (TRON)</b><br>Only send USDT on TRON. Other networks may result in lost funds. Confirmed deposits are converted to naira.</p>'+
    (Number(d.remaining)?'<div class="notice">A one-time ₦1,000 fee applies to your first USDT deposit. If the converted amount is below ₦1,000, the difference comes from your main wallet and may make your balance negative.</div>':'')+'</section>';
    if(d.address)el('address').textContent=d.address;
    el('side').innerHTML='<section><h2>Your USDT Funding</h2>'+box('Total USDT Funded',tokens(d.funded))+box('Total Naira Converted (before fee)',cash(d.credited))+'<button id="reload">↻ Refresh</button></section>'+history;
@@ -144,6 +208,7 @@ window.renderHub=({page,name,icon,el,link})=>{
    msg(options.type?'Could not confirm creation. Refresh before trying again.':'Wallet unavailable. Please try again later.');
   }finally{busy=false;if(btn)btn.disabled=false}
  }
+ if(dash){const update=()=>{if(!document.hidden)call({}).then(d=>status(d.m)).catch(()=>{})};document.addEventListener('visibilitychange',update);setInterval(update,60000)}
  load();
 };
 </script></body></html>
