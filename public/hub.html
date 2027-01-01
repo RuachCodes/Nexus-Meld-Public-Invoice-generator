@@ -72,7 +72,7 @@ window.renderHub=({page,name,icon,el,link})=>{
   const notice=!m.active?'Your plan expired. Choose a plan to continue.':m.days===0?'Your plan expires today.':m.days===7||m.days===3?'Your plan expires in '+m.days+' days.':'';
   target.innerHTML='<section style="margin-top:14px">'+(notice?'<div class="notice" role="alert">'+notice+'</div>':'')+
   '<div class="row"><strong>'+m.tier+'</strong><small>'+(m.active?'Expires ':'Expired ')+date(m.expires)+'</small></div>'+
-  (m.active?'<p style="margin-top:9px">Remaining exports</p><div class="row"><span>Photos · '+remaining(m.photo)+'</span><span>Invoices · '+remaining(m.invoice)+'</span><span>Edit ID · Coming soon</span></div>':'<a class="tile" href="/?action=plans">Choose Plan</a>')+'</section>';
+  (m.active?'<p style="margin-top:9px">Remaining exports</p><div class="row"><span>Photos · '+remaining(m.photo)+'</span><span>Invoices · '+remaining(m.invoice)+'</span><span>Edit ID · '+remaining(m.id_uses)+'</span></div>':'<a class="tile" href="/?action=plans">Choose Plan</a>')+'</section>';
  }
  function theme(dark){
   document.body.classList.toggle('dark',dark);

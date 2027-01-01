@@ -1,6 +1,6 @@
  if(page==='plans'){
   document.title='Choose Plan | NexusMeld Tool';
-  el('intro').innerHTML='<a class="back" href="/?action=dashboard">← Dashboard</a><h1>Choose a plan</h1><p>Pay from your wallet for the full plan term. Each tool has its own allowance. Edit ID is coming soon.</p>';
+  el('intro').innerHTML='<a class="back" href="/?action=dashboard">← Dashboard</a><h1>Choose a plan</h1><p>Pay from your wallet for the full plan term. Each tool has its own allowance.</p>';
   call({}).then(({m,tiers,balance,sales})=>{
    if(m)status(m);
    const box=el('stats');

@@ -3,6 +3,13 @@ const fs=require('node:fs');
 const runtime='node_modules/onnxruntime-web/dist/';
 const assets={'styles.css':'public/styles.css','u2netp.onnx':'node_modules/@rmbg/model-u2netp/u2netp.onnx','licenses.txt':'public/licenses.txt'};
 for(const name of ['ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm'])assets[name]=runtime+name;
+for(const file of ['worker.min.js','tesseract.min.js']){
+ assets[file]='node_modules/tesseract.js/dist/'+file;
+ assets[file+'.LICENSE.txt']=assets[file]+'.LICENSE.txt';
+}
+assets['ocr-core.js']='node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js';
+assets['eng.traineddata.gz']='node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz';
+assets['ocr-license.txt']='node_modules/tesseract.js-core/LICENSE';
 fs.mkdirSync('dist',{recursive:true});
 for(const [name,src] of Object.entries(assets))fs.copyFileSync(src,'dist/'+name);
 const entry='MisterNexusAdminL';

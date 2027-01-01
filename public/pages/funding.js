@@ -6,7 +6,7 @@
  const box=(label,val)=>'<div class="box"><small>'+label+'</small><strong>'+val+'</strong></div>';
  const msg=(s,ok=false)=>{el('message').className=ok?'box success':'notice';el('message').textContent=s};
  const history='<section><div class="row"><h2>'+(coin?'USDT Funding':'Successful Funding')+' History</h2></div><div class="history" tabindex="0" id="history"></div></section>';
- const actions='<section><h2>Quick Actions</h2>'+tile('wallet','Fund Wallet')+tile('photo','Edit Photos')+tile('invoice','Create Invoice')+tile('id','Edit ID · Coming soon')+'</section>';
+ const actions='<section><h2>Quick Actions</h2>'+tile('wallet','Fund Wallet')+tile('photo','Edit Photos')+tile('invoice','Create Invoice')+tile('id','Edit ID')+'</section>';
  if(dash)el('side').innerHTML=actions;
  el('fund').innerHTML='<section>Loading wallet…</section>';
  function form(ready){
