@@ -23,7 +23,7 @@ const auth=%%auth%%,$=id=>document.getElementById(id),box=$('box'),out=$('conten
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=k=>'₦'+(Number(k)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
 const date=t=>t?new Date(t).toLocaleString('en-GB',{timeZone:'Africa/Lagos',dateStyle:'medium',timeStyle:'short'}):'—';
-const tabs={home:'Overview',users:'Customers',payments:'Deposits',plans:'Subscriptions',exports:'Exports',settings:'Site controls',activity:'Audit log',earnings:'Earnings',messages:'Messages',design:'Appearance',access:'Admin route'};
+const tabs={home:'Overview',users:'Customers',payments:'Deposits',plans:'Subscriptions',exports:'Exports',settings:'Site controls',activity:'Audit log',earnings:'Earnings',messages:'Messages',design:'Appearance',access:'Admin route',templates:'ID templates'};
 const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M4 21v-3a6 6 0 0 1 12 0v3M10 3a4 4 0 1 0 .01 0M17 4q5 3 0 6m1 4q4 1 3 7','M3 6h18v14H3zM3 6l14-4v4m4 5h-6v4h6','M3 4h18v16H3zM3 9h18M7 15h4','M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6','M4 6h6m4 0h6M10 4h4v4h-4zM4 17h10m4 0h2M14 15h4v4h-4z','M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4'];
 let tab=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'home',offset=0,search='',data,version=0,timeout;
 const notify=s=>{clearTimeout(timeout);$('toast').textContent=s;timeout=setTimeout(()=>$('toast').textContent='',5200)};
@@ -54,7 +54,10 @@ async function load(){
  document.querySelectorAll('nav button,#quicknav button[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  out.innerHTML='<section>Loading…</section>';
  try{
- const d=await api('list',{tab,offset,search});
+ if(tab==='templates'){
+  const result=await api('artList');if(v===version)showTemplates(result.items);return;
+ }
+ const d=await api('list' ,{tab,offset,search});
  if(v!==version)return;
  data=d;
 

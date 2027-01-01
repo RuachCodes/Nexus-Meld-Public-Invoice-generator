@@ -36,7 +36,7 @@ function identity(id,email,name){
 }
 function workspace(action,session,access=null){
   const content=action==='invoice'?editor(session):action==='photo'?shell('photo',session):
-    shell('hub',session).replace('%%content%%',()=>read('pages/'+action+'.js')+(['dashboard','wallet','usdt'].includes(action)?read('pages/funding.js'):''));
+    shell('hub',session).replace('%%content%%',()=>read('pages/'+action+'.js').replace('%%draftKey%%',session.support?'preview':mac('draft:'+session.owner))+(['dashboard','wallet','usdt'].includes(action)?read('pages/funding.js'):''));
 
   const name=session.name||session.email?.split('@')[0]||'there';
   const nav=read('navigation.html').replace('%%logout%%',()=>signOut(session))
@@ -166,7 +166,7 @@ module.exports = async function handler(req,res) {
      const a=await admin.session(token);
      res.setHeader('X-Robots-Tag','noindex, nofollow');
      if(!a)return page(200,read('admin/login.html').replace('%%logo%%',logo).replaceAll('%%entry%%',entry));
-     const modules=['overview','users','payments','plans','exports','activity','settings','messages','earnings','design','access','customer'].map(n=>read('admin/'+n+'.js')).join('\n');
+     const modules=['overview','users','payments','plans','exports','activity','settings','messages','earnings','design','access','customer','templates'].map(n=>read('admin/'+n+'.js')).join('\n');
      return page(200,read('admin.html').replace('%%modules%%',()=>modules).replace('%%css%%',()=>read('admin/theme.css')).replaceAll('%%entry%%',entry).replace('%%logo%%',logo).replace('%%auth%%',()=>JSON.stringify(a?{actor:a.actor,csrf:csrfAdmin(),live:a.live,remaining:Math.max(0,+new Date(a.expires)-Date.now())}:null).replaceAll('<','\\u003c')));
     }
     res.setHeader('Content-Type','application/json');
@@ -229,6 +229,16 @@ module.exports = async function handler(req,res) {
       res.setHeader('Set-Cookie',[cookie(flowKey,'',0),req.body.remember===true?signed:signed.split('; Max-Age=')[0]]);
       return page(204,'');
     }catch(e){return page(e instanceof SyntaxError?401:503,'')}
+  }
+  if(action==='artwork'){
+   res.setHeader('Content-Type','application/json');
+   if(req.method!=='GET'||!session?.owner||session.support)return page(403,'{}');
+   try{
+    const f=require('../lib/funding');
+    if(!(await f.membership(session,{service:'id'})).ok)return page(403,'{}');
+    const result=await f.ops.transaction(q=>require('../lib/templates').get(q,query.get('id')));
+    return page(result?200:404,JSON.stringify(result||{}));
+   }catch{return page(503,'{}')}
   }
   if(action==='membership'){
     res.setHeader('Content-Type','application/json');
