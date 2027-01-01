@@ -46,7 +46,7 @@ test('verified user receives signed session, distinct drafts and logout',async t
   assert.equal(res.statusCode,204);
   assert.match(res['Set-Cookie'][1],/HttpOnly; Secure/);
   const cookie=res['Set-Cookie'][1].split(';')[0];
-  const editor=await call(null,{cookie},'/');
+  const editor=await call(null,{cookie},'/?action=invoice');
   assert.match(editor.body,/id="business"/);
   assert.match((await call({},{cookie},'/api/invoice?action=logout'))['Set-Cookie'][0],/Max-Age=0/);
   return editor.body.match(/DRAFT_KEY='([^']+)'/)[1];
@@ -92,5 +92,5 @@ test('form actions, mismatch, verification, reset and session exchange in a simu
  await (await setup('login')).submit();
  assert.equal(payloads[0].displayName,'Adé (@ada_works)');
  for(const body of payloads.slice(1))assert.equal(body.displayName,undefined);
- assert.deepEqual(requests,['signUp','VERIFY_EMAIL','PASSWORD_RESET','signInWithPassword','/api/invoice?action=email','/']);
+ assert.deepEqual(requests,['signUp','VERIFY_EMAIL','PASSWORD_RESET','signInWithPassword','/api/invoice?action=email','/?action=invoice']);
 });

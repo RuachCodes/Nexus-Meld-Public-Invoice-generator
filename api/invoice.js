@@ -5,8 +5,22 @@ const template = read('index.html');
 const logo = template.match(/<img src="(data:image\/png;base64,[^"]+)"/)[1];
 const sessionKey = '__Host-nexus';
 const flowKey = '__Host-nexus-flow';
-const origin = 'https://nexus-public-invoice-generator.vercel.app';
-const callback = origin + '/api/invoice';
+const hosts=['nexus-public-invoice-generator.vercel.app','nexusmeld.vercel.app'];
+if(/^[a-z0-9-]+[.]vercel[.]app$/.test(process.env.EXTRA_HOST||'')) hosts.push(process.env.EXTRA_HOST);
+function signOut(session){
+  return `<form style="display:inline" action="/api/invoice?action=logout" method="post"><input type="hidden" name="csrf" value="${mac('logout:'+session.uid+':'+session.expiry)}"><button class="btn ghost small">Sign out</button></form>`;
+}
+function shell(name,session){
+  return read(name+'.html').replaceAll('%%logo%%',logo)
+    .replaceAll('%%account%%',session?signOut(session):'<a class="btn" href="/?action=login">Sign in</a>')
+    .replace('%%guard%%',session?`<script>
+    const deadline=${session.expiry}000;
+    setTimeout(()=>location.replace('/'),Math.max(0,deadline-Date.now()));
+    addEventListener('storage',e=>{if(e.key==='nexus-session-change')location.replace('/')});
+    addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()>=deadline)location.replace('/')});
+    </script>`:'');
+}
 const lifetime = 8 * 3600;
 const random = () => randomBytes(32).toString('base64url');
 const now = () => Math.floor(Date.now()/1000);
@@ -23,13 +37,13 @@ function getSession(token='') {
   if (Buffer.byteLength(sig)!==expected.length || !timingSafeEqual(Buffer.from(sig),expected)) return null;
   return Number(expiry)>now() ? {uid,expiry:Number(expiry)} : null;
 }
-function login(message,action,key) {
+function login(message,action,key,next) {
   const register=action==='register', reset=action==='reset';
   const heading=register?'Create your account':reset?'Reset your password':'Welcome back';
   const label=register?'Create account':reset?'Send reset link':'Sign in';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${label} | Nexus Generator</title><link rel="icon" href="${logo}">
+  <title>${label} | NexusMeld Tool</title><link rel="icon" href="${logo}">
   <style>
   *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui;color:#22222b;background:#f6f5f7;display:grid;place-items:center;min-height:100svh;padding:16px}
   main{background:white;width:min(100%,444px);padding:clamp(20px,5vw,36px);border:1px solid #e7e6ec;border-radius:22px;box-shadow:0 20px 60px #24233110}
@@ -48,7 +62,7 @@ function login(message,action,key) {
   footer{font-size:13px;margin-top:20px;border-top:1px solid #eee;padding-top:14px}
   #notice:not(:empty){padding:12px;background:#fff1f3;color:#931129;border-radius:10px;margin-top:16px;font-size:14px}
   #notice.ok{background:#eaf8f1;color:#175638}
-  </style></head><body><main><header><img src="${logo}" alt="">Nexus Generator</header>
+  </style></head><body><main><a href="/" style="color:inherit"><header><img src="${logo}" alt="">NexusMeld Tool</header></a>
   <h1>${heading}</h1>
   <p>${register?'Use your email to start creating invoices.':reset?'Enter your email to request a password reset.':'Sign in to create your invoice.'}</p>
   <div id="notice" role="status" aria-live="polite">${message}</div>
@@ -60,11 +74,11 @@ function login(message,action,key) {
   <small id="handleHelp">Use 3–24 letters, numbers or underscores. Sign in with your email.</small>`:''}
   <label for="email">Email address</label><input id="email" name="email" type="email" required maxlength="254" autocomplete="username" placeholder="you@example.com">
   ${reset?'':`<label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="${register?'new':'current'}-password" ${register?'minlength="12" placeholder="At least 12 characters"':''}>
-  ${register?'<label for="confirm">Confirm password</label><input id="confirm" type="password" required autocomplete="new-password">':'<a class="forgot" href="/?action=reset">Forgot password?</a>'}`}
+  ${register?'<label for="confirm">Confirm password</label><input id="confirm" type="password" required autocomplete="new-password">':'<a class="forgot" href="/?action=reset&amp;next='+next+'">Forgot password?</a>'}`}
   <button type="submit">${label}</button></form>
-  <nav>${register||reset?'Already have an account? <a href="/">Sign in</a>':'New here? <a href="/?action=register">Create account</a>'}</nav>
+  <nav>${register||reset?'Already have an account? <a href="/?action=login&amp;next='+next+'">Sign in</a>':'New here? <a href="/?action=register&amp;next='+next+'">Create account</a>'}</nav>
   <aside>or</aside>`:'<br>'}
-  <a class="google" href="/api/invoice?action=start">Continue with Google</a>
+  <a class="google" href="/api/invoice?action=start&next=${next}">Continue with Google</a>
   <footer>Drafts stay in this browser. Use the same sign-in method to find them again.</footer>
   </main>${key?`<script>
   const form=document.getElementById('account'), notice=document.getElementById('notice');
@@ -110,7 +124,7 @@ function login(message,action,key) {
         const response=await fetch('/api/invoice?action=email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken})});
         if(response.status===204){
           try{localStorage.setItem('nexus-session-change',String(Date.now()))}catch{}
-          location.replace('/');return;
+          location.replace('/?action=${next}');return;
         }
         if(response.status!==403)throw Error();
       }
@@ -132,10 +146,10 @@ function login(message,action,key) {
 }
 function editor({uid,expiry}) {
   const scripts = [read('engine.js'),read('app.js').replace("'nexus-meld-public-invoice-v1'", "'nexus-meld-public-invoice-v1:"+uid+"'")];
-  return template.replace('./styles.css','/styles.css')
+  return template.replaceAll('Nexus Meld Public Invoice Generator','NexusMeld Tool | Invoice Generator').replace('Nexus Meld <b>Public</b>','NexusMeld <b>Tool</b>').replace('Nexus Meld logo','NexusMeld Tool logo').replace('./styles.css','/styles.css')
     .replace(/<script defer[^\n]+/, '')
     .replace('No account needed · Your data stays on your device',
-      'Invoices stay on this device <form style="display:inline" action="/api/invoice?action=logout" method="post"><button class="btn ghost small">Sign out</button></form>')
+      '<a href="/" class="btn ghost small">All tools</a> '+signOut({uid,expiry}))
     .replace('</body>',()=>`<script>
     const deadline = ${expiry}000;
     setTimeout(()=>location.replace('/'), Math.max(0,deadline-Date.now()));
@@ -151,25 +165,33 @@ async function google(url, options) {
 }
 module.exports = async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store, max-age=0');
-  res.setHeader('Referrer-Policy','no-referrer');
+  res.setHeader('Referrer-Policy','same-origin');
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Content-Type','text/html; charset=utf-8');
   const page=(status,body)=>{res.statusCode=status;res.end(body)};
   const redirect=url=>{res.setHeader('Location',url);page(303,'')};
-  const change=()=>page(200,`<!doctype html><title>Nexus Meld</title><script>
+  const change=(dest="/")=>page(200,`<!doctype html><title>NexusMeld Tool</title><script>
     try{localStorage.setItem('nexus-session-change',String(Date.now()))}catch{}
-    location.replace('/')</script><a href="/">Continue</a>`);
+    location.replace('${dest}')</script><a href="${dest}">Continue</a>`);
   const {GOOGLE_CLIENT_ID:client_id, GOOGLE_CLIENT_SECRET:client_secret,SESSION_SECRET:secret}=process.env;
-  if (!client_id || !client_secret || !secret || secret.length<32) return page(503,'Sign-in is awaiting configuration.');
+  const host=(req.headers.host||hosts[0]).toLowerCase();
+  if(!hosts.includes(host))return page(421,'Please open NexusMeld Tool on its production domain.');
+  const origin='https://'+host, callback=origin+'/api/invoice';
   const query=new URL(req.url,origin).searchParams;
   const cookies=Object.fromEntries((req.headers.cookie||'').split(/; */).map(c=>c.split('=')));
   const action=query.get('action');
+  const next=['invoice','photo'].includes(action)?action:query.get('next')==='photo'?'photo':'invoice';
+  const session=secret?.length>=32?getSession(cookies[sessionKey]):null;
   if(req.method==='POST' && action==='logout'){
-    if(req.headers.origin!==origin) return page(403,'Invalid origin');
+    const from=req.headers.origin;
+    const validToken=session && req.body?.csrf===mac('logout:'+session.uid+':'+session.expiry);
+    if(from!==origin && !((!from||from==='null')&&validToken)) return page(403,'Reopen the website and try signing out again.');
     res.setHeader('Set-Cookie',[cookie(sessionKey,'',0),cookie(flowKey,'',0)]);
     return change();
   }
+  if(req.method==='GET'&&!action&&!query.has('code')&&!query.has('error')&&!query.has('retry'))return page(200,shell('home',session));
+  if (!client_id || !client_secret || !secret || secret.length<32) return page(503,'Sign-in is awaiting configuration.');
   const key=process.env.FIREBASE_API_KEY||'', project=process.env.FIREBASE_PROJECT_ID||'';
   const enabled=/^[A-Za-z0-9_-]{10,100}$/.test(key)&&/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project);
   if(req.method==='POST' && action==='email'){
@@ -200,14 +222,14 @@ module.exports = async function handler(req,res) {
   if(req.method!=='GET') return page(405,'Method not allowed');
   if(action==='start'){
     const state=random(), verifier=random();
-    res.setHeader('Set-Cookie',cookie(flowKey,state+'.'+verifier,600));
+    res.setHeader('Set-Cookie',cookie(flowKey,state+'.'+verifier+'.'+next,600));
     const params=new URLSearchParams({client_id,redirect_uri:callback,response_type:'code',
       scope:'openid email',state,prompt:'select_account',code_challenge_method:'S256',
       code_challenge:createHash('sha256').update(verifier).digest('base64url')});
     return redirect('https://accounts.google.com/o/oauth2/v2/auth?'+params);
   }
   if(query.has('error') || query.has('code')){
-    const [state,code_verifier]=(cookies[flowKey]||'').split('.');
+    const [state,code_verifier,destination]=(cookies[flowKey]||'').split('.');
     const clear=cookie(flowKey,'',0);
     res.setHeader('Set-Cookie',clear);
     if(!state || !code_verifier || state!==query.get('state') || !query.get('code') || query.has('error'))
@@ -222,9 +244,9 @@ module.exports = async function handler(req,res) {
       if(!profile.sub || profile.email_verified!==true) throw Error();
       const payload=mac('google:'+profile.sub)+'.'+(now()+lifetime);
       res.setHeader('Set-Cookie',[clear,cookie(sessionKey,payload+'.'+mac(payload),lifetime)]);
-      return change();
+      return change(destination==='photo'?'/?action=photo':'/?action=invoice');
     }catch{return redirect('/?retry=1')}
   }
-  const session=getSession(cookies[sessionKey]);
-  return page(200,session ? editor(session) : login(query.has('retry')?'Sign-in was interrupted. Please try again.':'',enabled?action:null,enabled?key:null));
+  if(session)return page(200,next==='photo'?shell('photo',session):editor(session));
+  return page(200,login(query.has('retry')?'Sign-in was interrupted. Please try again.':'',enabled?action:null,enabled?key:null,next));
 };
