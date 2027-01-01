@@ -51,6 +51,11 @@ if(page==='id'){
  #badge dialog p,#badge dialog .pair{margin:12px 0}
  #badge dialog h2{font-size:21px;letter-spacing:-.7px}
  #badge #scanning{text-align:center}
+ #badge #board{position:relative}
+ #badge #inlineWord{position:absolute;z-index:2;box-sizing:border-box;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:2px;outline:2px solid var(--hot);box-shadow:0 0 0 3px #ffffff99;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--hot);appearance:none;transform-origin:center;scroll-margin-block:88px}
+ #badge #inlineWord::selection{background:#ed204944;color:transparent}
+ #badge #inlineWord[hidden],#badge #scanning [hidden]{display:none!important}
+ #badge #scanning .go{min-width:135px;margin-top:10px}
  #badge progress{width:100%;accent-color:var(--hot)}
  #badge .scanner{margin:0 auto 12px;display:grid;place-items:center;font-size:32px;width:70px;height:70px;border-radius:20px;color:white;background:linear-gradient(135deg,#ff375c,#980327);position:relative}
  #badge .scanner:after{content:"";position:absolute;width:110%;height:2px;background:white;box-shadow:0 0 8px #ff4264;animation:sweep 1.35s alternate infinite ease-in-out}
@@ -80,7 +85,7 @@ if(page==='id'){
  <div id="gallery"></div><div id="report" role="status"></div>
  <div id="workId" hidden class="desk"><section class="sheet">
  <div class="rail"><button id="undoId" aria-label="Undo">↶</button><button id="redoId" aria-label="Redo">↷</button><button id="compareId">Original</button><select aria-label="Zoom" id="zoomId"><option value="100">Fit</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select><button id="expand">⛶</button><button class="go" id="exportMenu">Export ↑</button></div>
- <div id="board"><canvas id="designId" aria-label="Editable design"></canvas></div>
+ <div id="board"><input id="inlineWord" hidden aria-label="Edit text on photo" type="text" enterkeyhint="done" spellcheck="false" autocomplete="off" autocapitalize="off"><canvas id="designId" aria-label="Editable design"></canvas></div>
  <p id="hintId"></p>
  <div class="rail" id="categories"></div><div class="rail" id="toolsId"></div>
  <div id="tray"><div id="inspector"></div><div id="layersId"></div></div>
@@ -88,7 +93,7 @@ if(page==='id'){
  <div hidden><button id="selectId">Move</button><button id="textId">＋ Text</button><button id="fixId">Mark text</button><button id="replaceId">Replace photo</button><button id="coverId">Cover</button><button id="scanId">Rescan</button></div>
  </section></div>
  <dialog id="pop"><div id="popBody"></div><button id="closePop">Close</button></dialog>
- <dialog id="scanning"><div class="scanner">✦</div><h2>Scanning ID with Nexus AI</h2><progress id="progressId" max="100"></progress><p id="stepId"></p><button id="manual">Skip scan</button></dialog>
+ <dialog id="scanning"><div class="scanner">✦</div><h2>Scanning ID with Nexus AI</h2><progress id="progressId" max="100"></progress><p id="stepId"></p><button id="manual">Skip scan</button><button hidden class="go" id="beginEdit">Edit</button></dialog>
  <dialog id="download"><h2>Export your artwork</h2><p id="sizeId"></p><div class="pair"><label>Format<select id="formatId"><option>PNG</option><option>JPEG</option></select></label><label>Dimensions<select id="quality"><option>Default</option><option>Low</option><option>Medium</option><option>High</option><option>Very high</option><option>Ultra</option><option>Custom</option></select></label></div>
  <div class="pair"><label>Width<input type="number" id="ew"></label><label>Height<input type="number" id="eh"></label></div><p>One Edit ID use per image export. JPEG uses a white background.</p><div class="strip"><button class="go" id="saveId">Download</button><button id="shareId">Share</button><button id="cancelId">Close</button></div></dialog>
  </div>`;
@@ -358,7 +363,7 @@ if(page==='id'){
   const v=l.initial;
   if(!l.source||l.source.w*l.source.h>2000000||!v?.text||l.texture||l.shadow||l.curve||l.spacing||l.align!=='left'||
      ['family','color','bold','italic','size'].some(k=>l[k]!==v[k]))return false;
-  if(l.text===v.text){c.drawImage(repair(l).ink,0,0,l.w,l.h);return true}
+  if(l.text===v.text){if(l===owner)visibleWidth=l.w;c.drawImage(repair(l).ink,0,0,l.w,l.h);return true}
   if(!l.row||!l.text||!l.letters?.length)return false;
   const bank=new Map();
   for(const item of [l,...layers])if(item.row===l.row&&item.source&&item.source.w*item.source.h<=2000000&&item.letters&&item.initial?.color===v.color){
@@ -369,6 +374,7 @@ if(page==='id'){
    return {ch,found,width:found?found.s.w:c.measureText(ch).width}
   });
   const total=glyphs.reduce((n,t)=>n+t.width,0);
+  if(l===owner)visibleWidth=l.fit?Math.min(l.w,total):total;
   c.save();c.scale(l.fit?Math.min(1,l.w/Math.max(1,total)):1,1);
   let x=0;
   for(const {ch,found,width} of glyphs){
@@ -486,7 +492,7 @@ if(page==='id'){
  }
  async function scan(){
   if(scanning||!base)return;
-  scanning=true;showScan();const job=serial;let worker,timer,expired=false;
+  scanning=true;showScan();const job=serial;let worker,timer,expired=false,complete=false,count=0;
   const notify=s=>{if(!expired&&job===serial){report(s);$('stepId').textContent=s;const percent=s.match(/(\d+)%/);if(percent)$('progressId').value=+percent[1]}};
   async function run(){
    if(!window.Tesseract)await new Promise((resolve,reject)=>{
@@ -505,12 +511,24 @@ if(page==='id'){
     scanWords(line,scale,result.length+1,result);
    }
    if(result.length){layers=result;index=0;undo=[];redo=[];original=false;panel()}
+   complete=true;count=result.length;
    notify(result.length?result.length+' word'+(result.length===1?'':'s')+' found · Review the boxes. Mark any missed text manually.':'No text detected. Draw a box with Mark text to continue.');
   }
   notify('Preparing English text detection…');$('workId').inert=true;$('changeId').disabled=true;
   try{await Promise.race([run(),new Promise((_,reject)=>{abortScan=reject;timer=setTimeout(reject,120000)})])}
   catch{notify('Text scan unavailable. Use Mark text or try Rescan.')}
-  finally{$('scanning').close();abortScan=null;expired=true;clearTimeout(timer);worker?.terminate();scanning=false;scheduleDraft();$('workId').inert=false;$('changeId').disabled=false}
+  finally{
+   abortScan=null;expired=true;clearTimeout(timer);worker?.terminate();
+   const dialog=$('scanning'),edit=$('beginEdit');
+   $('manual').hidden=true;edit.hidden=false;
+   dialog.querySelector('h2').textContent=complete?'Scan complete':'Continue manually';
+   dialog.querySelector('.scanner').hidden=true;$('progressId').hidden=true;
+   $('stepId').textContent=count?count+' word'+(count===1?'':'s')+' found. Tap Edit, then tap a word on the photo to type.':'Use Box to mark text or a photo by hand.';
+   await new Promise(resolve=>{edit.onclick=resolve;dialog.oncancel=e=>{e.preventDefault();resolve()};edit.focus({preventScroll:true})});
+   edit.onclick=null;dialog.close();scanning=false;$('workId').inert=false;$('changeId').disabled=false;
+   category='Edit';index=-1;setMode('select');panel();$('toolsId').scrollLeft=0;
+   board.scrollIntoView({block:'center'});
+  }
  }
  async function imageFile(file,limit=12000000,maxBytes=20*1024*1024){
   if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>maxBytes)throw Error();
@@ -580,7 +598,7 @@ if(page==='id'){
  }
  $('closePop').onclick=()=>pop.close();
  function guide(i=0){
-  const steps=[['Start with a design','Upload your own badge or choose a template. Nexus AI looks for English text on your device.'],['Tap to rewrite','Tap a detected word and type. Check the estimated typeface, colour and size. Use Import font if you have the original.'],['Select any area','Hold the picture or choose Box and drag. Pick Text or Photo. Swipe to scroll, or use Move to drag layers.'],['Make it yours','Swipe the tools below the picture. Save a project to keep layers or export a PNG or JPEG. Each download uses one allowance.']];
+  const steps=[['Start with a design','Upload your own badge or choose a template. Nexus AI looks for English text on your device.'],['Tap to rewrite','After scanning, choose Edit. Tap a word and type directly on the photo. Press Done or tap outside to finish. Check the estimated typeface, colour and size. Use Import font if you have the original.'],['Select any area','Hold the picture or choose Box and drag. Pick Text or Photo. Swipe to scroll, or use Move to drag layers.'],['Make it yours','Swipe the tools below the picture. Save a project to keep layers or export a PNG or JPEG. Each download uses one allowance.']];
   popup((i+1)+' / 4   ·   '+steps[i][0],steps[i][1]);
   make(body,i===3?'Start editing':'Next →',()=>i===3?pop.close():guide(i+1)).className='go';
   $('closePop').textContent='Skip tutorial';
@@ -590,9 +608,12 @@ if(page==='id'){
  try{if(!localStorage.getItem('nm-id-guide2'))guide()}catch{guide()}
  function showScan(){
   if($('scanning').open)return;
+  $('scanning').querySelector('h2').textContent='Scanning ID with Nexus AI';
+  $('scanning').querySelector('.scanner').hidden=false;$('progressId').hidden=false;
+  $('beginEdit').hidden=true;$('manual').hidden=false;
+  $('scanning').oncancel=e=>{e.preventDefault();abortScan?.()};
   $('progressId').removeAttribute('value');$('stepId').textContent='Preparing your picture…';$('scanning').showModal()
  }
- $('scanning').oncancel=e=>{e.preventDefault();abortScan?.()};
  $('manual').onclick=()=>abortScan?.();
  $('camera').onchange=e=>{openImage(e.target.files[0]);e.target.value=''};
  $('capture').onclick=()=>$('camera').click();
@@ -618,9 +639,42 @@ if(page==='id'){
   }catch{g.textContent='Unable to load templates. You can still upload a design.'}
  }
  gallery();
+ // A real input handles keyboard, selection and composition. The canvas
+ // remains the visible text renderer so preview and export share the same glyphs.
+ const inline=$('inlineWord'),measure=surface(1,1).getContext('2d');
+ let owner=null,visibleWidth=null;
+ function placeWord(){
+  const l=owner;if(!l)return;
+  const scale=canvas.getBoundingClientRect().width/canvas.width;
+  if(!scale)return;
+  const px=Math.max(1,l.size*scale),size=Math.max(16,px),sy=px/size;
+  measure.font=(l.italic?'italic ':'')+(l.bold?'700 ':'400 ')+size+'px '+l.family;
+  measure.letterSpacing=(l.spacing||0)*scale/sy+'px';
+  const width=measure.measureText(inline.value).width*sy;
+  const frame=l.w*scale, actual=visibleWidth!==null?visibleWidth*scale:(l.fit?Math.min(frame,width):width);
+  const sx=sy*(width&&actual?actual/width:1);
+  const w=Math.max(5,actual),h=Math.max(12,l.h*scale);
+  const offset=(frame-w)*(l.align==='right'?1:l.align==='center'?0.5:0);
+  const cx=canvas.offsetLeft+l.x*scale+offset+w/2,cy=canvas.offsetTop+(l.y+l.h/2)*scale;
+  Object.assign(inline.style,{font:measure.font,letterSpacing:measure.letterSpacing||'0px',
+   width:(w/sx+2)+'px',height:h/sy+'px',lineHeight:h/sy+'px',
+   left:cx+'px',top:cy+'px',transform:'translate(-50%,-50%) rotate('+l.angle+'deg) scale('+sx+','+sy+')'});
+ }
+ new ResizeObserver(placeWord).observe(canvas);
+ inline.onblur=()=>{owner=null;inline.hidden=true;inline.value=''};
+ inline.onkeydown=e=>{
+  if(!e.isComposing&&e.key==='Enter'){e.preventDefault();inline.blur()}
+ };
+ inline.oninput=()=>{
+  const field=$('field-text');
+  if(owner!==active()||!field)return;
+  visibleWidth=null;field.value=inline.value;field.dispatchEvent(new Event('input',{bubbles:true}));placeWord()
+ };
  function focusText(){
-  const field=$('field-text');if(!field||active()?.lock||active()?.hide)return;
-  field.focus({preventScroll:true});field.select();field.scrollIntoView({block:'nearest'});
+  const l=active();if(!l||l.kind!=='Text'||l.lock||l.hide)return;
+  owner=l;visibleWidth=l.source&&!l.changed?l.w:null;draw();inline.value=l.text;inline.hidden=false;placeWord();
+  inline.focus({preventScroll:true});inline.select();
+  inline.scrollIntoView({block:'nearest',inline:'nearest'});
  }
  function choose(box,hit=-1){
   popup('What’s in this area?','Choose how to edit the selection.');
@@ -651,6 +705,7 @@ if(page==='id'){
  canvas.oncontextmenu=e=>e.preventDefault();
  canvas.onpointerdown=e=>{
   if(original||gesture||!e.isPrimary||mode==='pan')return;
+  if(owner)inline.blur();
   const {x,y}=point(e),hit=layers.findLastIndex(l=>inside(l,x,y));
   canvas.setPointerCapture(e.pointerId);
   if(mode==='select'){
@@ -687,7 +742,7 @@ if(page==='id'){
  canvas.onpointerup=e=>{
   clearTimeout(hold);if(!gesture||!e.isPrimary)return;
   const {box,points,hit}=gesture;gesture=null;
-  if(mode==='select'){index=hit;category='Edit';panel();focusText();return}
+  if(mode==='select'){index=hit;category='Edit';panel();if(hit>=0){e.preventDefault();focusText()}return}
   if(points){if(points.length>1)addPath(points);return}
   if(!box){panel();return}
   if(box.w<4||box.h<4){draw();return}
