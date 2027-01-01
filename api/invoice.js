@@ -23,24 +23,112 @@ function getSession(token='') {
   if (Buffer.byteLength(sig)!==expected.length || !timingSafeEqual(Buffer.from(sig),expected)) return null;
   return Number(expiry)>now() ? {uid,expiry:Number(expiry)} : null;
 }
-function login(message) {
+function login(message,action,key) {
+  const register=action==='register', reset=action==='reset';
+  const heading=register?'Create your account':reset?'Reset your password':'Welcome back';
+  const label=register?'Create account':reset?'Send reset link':'Sign in';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Sign in | Nexus Meld Invoice Generator</title><link rel="icon" href="${logo}">
+  <title>${label} | Nexus Generator</title><link rel="icon" href="${logo}">
   <style>
-  *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;color:#22222b;background:#f5f4f7;display:grid;place-items:center;min-height:100svh;padding:20px}
-  main{background:white;width:min(100%,430px);padding:clamp(24px,6vw,44px);border:1px solid #e7e6ec;border-radius:24px;box-shadow:0 20px 60px #24233110}
-  header{display:flex;align-items:center;gap:12px;font-weight:750}img{width:48px;border-radius:12px}small{display:block;font-weight:500;color:#666673}
-  h1{font-size:32px;letter-spacing:-1.3px;margin:38px 0 8px;line-height:1.15}span{color:#d61634}p{margin:0;color:#646472}
-  a{display:block;text-align:center;background:#ce1532;color:white;text-decoration:none;border-radius:12px;padding:15px;font-weight:700;margin:28px 0 18px}a:hover{background:#b2122b}
-  footer{font-size:13px;color:#646472}strong{display:block;color:#ad112b;margin-top:15px}
-  </style></head><body><main><header><img src="${logo}" alt=""><div>Nexus Meld <span>Public</span><small>Invoice Generator</small></div></header>
-  <h1>Sign in to create<br>your <span>invoice.</span></h1>
-  <p>Use your Google account to get started.</p>
-  ${message ? '<strong role="alert">'+message+'</strong>' : ''}
-  <a href="/api/invoice?action=start">Continue with Google</a>
-  <footer>Saved drafts stay in this browser. Use a trusted device and sign out when you’re done.</footer>
-  </main></body></html>`;
+  *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui;color:#22222b;background:#f6f5f7;display:grid;place-items:center;min-height:100svh;padding:16px}
+  main{background:white;width:min(100%,444px);padding:clamp(20px,5vw,36px);border:1px solid #e7e6ec;border-radius:22px;box-shadow:0 20px 60px #24233110}
+  header{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:750}img{width:40px;border-radius:10px}
+  h1{font-size:clamp(24px,6vw,30px);letter-spacing:-1px;margin:24px 0 5px;line-height:1.2}
+  p,footer{margin:0;color:#626270}a{color:#b2102b;text-decoration:none;font-weight:650}a:hover{text-decoration:underline}
+  label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+  input,button,.google{width:100%;font:inherit;border:1px solid #d3d2db;border-radius:10px;padding:12px;background:white;color:inherit}
+  input{font-size:16px}button,.google{cursor:pointer;display:block;text-align:center;font-weight:650}
+  button{background:#c81532;color:white;border:none;margin:18px 0 0}button:hover{background:#a60f29}button:disabled{opacity:.6}
+  :focus-visible{outline:3px solid #be1638;outline-offset:2px}
+  .forgot{display:block;text-align:right;margin-top:8px;font-size:14px}
+  aside{display:flex;align-items:center;gap:12px;margin:16px 0;color:#646472;font-size:13px}
+  aside:before,aside:after{content:'';flex:1;height:1px;background:#e2e1e6}
+  nav{text-align:center;margin-top:18px;font-size:14px}
+  footer{font-size:13px;margin-top:20px;border-top:1px solid #eee;padding-top:14px}
+  #notice:not(:empty){padding:12px;background:#fff1f3;color:#931129;border-radius:10px;margin-top:16px;font-size:14px}
+  #notice.ok{background:#eaf8f1;color:#175638}
+  </style></head><body><main><header><img src="${logo}" alt="">Nexus Generator</header>
+  <h1>${heading}</h1>
+  <p>${register?'Use your email to start creating invoices.':reset?'Enter your email to request a password reset.':'Sign in to create your invoice.'}</p>
+  <div id="notice" role="status" aria-live="polite">${message}</div>
+  ${key?`<form id="account" method="post" action="/api/invoice?action=email">
+  ${register?`<label for="firstName">First name</label>
+  <input id="firstName" name="firstName" autocomplete="given-name" required maxlength="50" placeholder="Your first name">
+  <label for="username">Username</label>
+  <input id="username" name="username" autocomplete="nickname" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="24" aria-describedby="handleHelp" placeholder="e.g. ada_works">
+  <small id="handleHelp">Use 3–24 letters, numbers or underscores. Sign in with your email.</small>`:''}
+  <label for="email">Email address</label><input id="email" name="email" type="email" required maxlength="254" autocomplete="username" placeholder="you@example.com">
+  ${reset?'':`<label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="${register?'new':'current'}-password" ${register?'minlength="12" placeholder="At least 12 characters"':''}>
+  ${register?'<label for="confirm">Confirm password</label><input id="confirm" type="password" required autocomplete="new-password">':'<a class="forgot" href="/?action=reset">Forgot password?</a>'}`}
+  <button type="submit">${label}</button></form>
+  <nav>${register||reset?'Already have an account? <a href="/">Sign in</a>':'New here? <a href="/?action=register">Create account</a>'}</nav>
+  <aside>or</aside>`:'<br>'}
+  <a class="google" href="/api/invoice?action=start">Continue with Google</a>
+  <footer>Drafts stay in this browser. Use the same sign-in method to find them again.</footer>
+  </main>${key?`<script>
+  const form=document.getElementById('account'), notice=document.getElementById('notice');
+  const register=${register},reset=${reset};
+  function show(text,ok=false){notice.className=ok?'ok':'';notice.textContent=text}
+  async function request(endpoint,data){
+    const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+endpoint+'?key=${key}',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
+    const result=await res.json();
+    if(!res.ok) throw Error(result.error?.message||'FAILED');
+    return result;
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button');
+    if(button.disabled)return;
+    const email=form.elements.email.value.trim(),password=form.elements.password?.value;
+    const credentials={email,password,returnSecureToken:true};
+    if(register){
+      const firstName=form.elements.firstName.value.trim().normalize('NFC');
+      const username=form.elements.username.value.trim();
+      if(firstName.length>50||!/^\\p{L}[\\p{L}\\p{M} .'’‑-]*$/u.test(firstName))
+        return show('Enter your first name using letters, spaces, periods, apostrophes or hyphens.');
+      if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))
+        return show('Choose a username with 3–24 letters, numbers or underscores.');
+      credentials.displayName=firstName+' (@'+username+')';
+    }
+    if(register && password!==document.getElementById('confirm').value)return show('The passwords do not match.');
+    button.disabled=true;
+    show('Please wait…',true);
+    let verifying=false;
+    try{
+      if(reset){
+        try{await request('sendOobCode',{requestType:'PASSWORD_RESET',email})}
+        catch(e){if(e.message!=='EMAIL_NOT_FOUND')throw e}
+        return show('If an account exists, check your inbox and spam folder for a reset link.',true);
+      }
+      const {idToken}=await request(register?'signUp':'signInWithPassword',credentials);
+      if(!idToken)throw Error();
+      form.elements.password.value='';
+      if(register)document.getElementById('confirm').value='';
+      if(!register){
+        const response=await fetch('/api/invoice?action=email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken})});
+        if(response.status===204){
+          try{localStorage.setItem('nexus-session-change',String(Date.now()))}catch{}
+          location.replace('/');return;
+        }
+        if(response.status!==403)throw Error();
+      }
+      verifying=true;
+      await request('sendOobCode',{requestType:'VERIFY_EMAIL',idToken});
+      show('Check your inbox or spam folder. Verify your email, then return here and sign in.',true);
+      if(register)form.hidden=true;
+    }catch(e){
+      const code=e.message;
+      if(verifying)show('Your email still needs verification. Wait a few minutes and sign in again to request another link.');
+      else if(code.includes('TOO_MANY'))show('Too many attempts. Please try again later.');
+      else if(code.includes('PASSWORD_DOES_NOT_MEET')||code.includes('WEAK_PASSWORD'))show('Choose a stronger password with at least 12 characters, mixed case, numbers and symbols.');
+      else if(code==='EMAIL_EXISTS')show('Could not create this account. Try signing in or resetting your password.');
+      else if(['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND','USER_DISABLED'].includes(code))show('Could not sign in. Check your email and password.');
+      else show('Unable to complete your request. Check your connection and try again later.');
+    }finally{button.disabled=false}
+  };
+  </script>`:''}</body></html>`;
 }
 function editor({uid,expiry}) {
   const scripts = [read('engine.js'),read('app.js').replace("'nexus-meld-public-invoice-v1'", "'nexus-meld-public-invoice-v1:"+uid+"'")];
@@ -82,6 +170,33 @@ module.exports = async function handler(req,res) {
     res.setHeader('Set-Cookie',[cookie(sessionKey,'',0),cookie(flowKey,'',0)]);
     return change();
   }
+  const key=process.env.FIREBASE_API_KEY||'', project=process.env.FIREBASE_PROJECT_ID||'';
+  const enabled=/^[A-Za-z0-9_-]{10,100}$/.test(key)&&/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project);
+  if(req.method==='POST' && action==='email'){
+    if(!enabled)return page(503,'');
+    if(req.headers.origin!==origin)return page(400,'');
+    if(req.headers['content-type']?.split(';')[0]!=='application/json')return page(415,'');
+    try{
+      const token=req.body?.idToken;
+      if(typeof token!=='string'||token.length>10000||token.split('.').length!==3)return page(401,'');
+      // Pre-filter untrusted claims. Only Firebase's authenticated lookup authorizes a session.
+      const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
+      if(claims.aud!==project||claims.iss!=='https://securetoken.google.com/'+project||
+        claims.firebase?.sign_in_provider!=='password'||!(claims.exp>now())||
+        !(claims.auth_time>=now()-300 && claims.auth_time<=now()+60))return page(401,'');
+      const result=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+key,{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token}),
+        signal:AbortSignal.timeout(8000)});
+      if(!result.ok)return page(result.status===400?401:503,'');
+      const user=(await result.json()).users?.[0];
+      if(!user?.localId||user.localId!==claims.sub||user.disabled||!user.email||user.email!==claims.email)
+        return page(401,'');
+      if(user.emailVerified!==true||claims.email_verified!==true)return page(403,'');
+      const payload=mac('firebase:'+project+':'+user.localId)+'.'+(now()+lifetime);
+      res.setHeader('Set-Cookie',[cookie(flowKey,'',0),cookie(sessionKey,payload+'.'+mac(payload),lifetime)]);
+      return page(204,'');
+    }catch(e){return page(e instanceof SyntaxError?401:503,'')}
+  }
   if(req.method!=='GET') return page(405,'Method not allowed');
   if(action==='start'){
     const state=random(), verifier=random();
@@ -111,5 +226,5 @@ module.exports = async function handler(req,res) {
     }catch{return redirect('/?retry=1')}
   }
   const session=getSession(cookies[sessionKey]);
-  return page(200,session ? editor(session) : login(query.has('retry')?'Sign-in was interrupted. Please try again.':''));
+  return page(200,session ? editor(session) : login(query.has('retry')?'Sign-in was interrupted. Please try again.':'',enabled?action:null,enabled?key:null));
 };
