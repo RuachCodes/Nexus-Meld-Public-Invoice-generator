@@ -35,7 +35,9 @@ function identity(id,email,name){
   return mac(id)+'~'+Buffer.from(JSON.stringify(info)).toString('base64url')+'.'+(now()+lifetime);
 }
 function workspace(action,session,access=null){
-  const content=action==='invoice'?editor(session):shell(action==='photo'?'photo':'hub',session);
+  const content=action==='invoice'?editor(session):action==='photo'?shell('photo',session):
+    shell('hub',session).replace('%%content%%',()=>read('pages/'+action+'.js')+(['dashboard','wallet','usdt'].includes(action)?read('pages/funding.js'):''));
+
   const name=session.name||session.email?.split('@')[0]||'there';
   const nav=read('navigation.html').replace('%%logout%%',()=>signOut(session))
     .replace('%%page%%',action).replace('%%name%%',()=>JSON.stringify(name).replaceAll('<','\\u003c'));
@@ -58,7 +60,7 @@ function workspace(action,session,access=null){
     setInterval(stop,500);addEventListener('focus',stop);document.addEventListener('visibilitychange',stop);
     document.addEventListener('click',stop,true);})();</script>`:'';
   const support=session.support?`<div style="position:fixed;bottom:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;z-index:100000;background:#25172b;color:white;border-radius:12px;padding:10px;font:600 13px system-ui">Support preview · Read only <button id="exitView">Exit preview</button></div><script>
-   document.getElementById('exitView').onclick=async()=>{await fetch('/api/invoice?action=admin',{method:'POST',headers:{'Content-Type':'application/json','X-NM-Admin':'${session.csrf}'},body:JSON.stringify({op:'exit',request:crypto.randomUUID()})});location.replace('/MisterNexusAdminL')};
+   document.getElementById('exitView').onclick=async()=>{await fetch('/api/invoice?action=admin',{method:'POST',headers:{'Content-Type':'application/json','X-NM-Admin':'${session.csrf}'},body:JSON.stringify({op:'exit',request:crypto.randomUUID()})});location.replace('${session.entry}')};
    const protect=()=>{for(const el of document.querySelectorAll('#generate button,#buy,#open,#pdf,#png,#save')){if(!el.disabled)el.disabled=true}};
    protect();new MutationObserver(protect).observe(document.body,{childList:true,subtree:true});
    window.nmExport=async()=>{alert('Downloads are disabled in support preview.');return false};
@@ -73,145 +75,7 @@ function getSession(token='') {
   if (Buffer.byteLength(sig)!==expected.length || !timingSafeEqual(Buffer.from(sig),expected)) return null;
   return Number(expiry)>now() ? {...(uid.includes('~')?JSON.parse(Buffer.from(uid.split('~')[1],'base64url')):{}),uid:uid.split('~')[0],expiry:Number(expiry)} : null;
 }
-function login(message,action,key,next) {
-  const register=action==='register',reset=action==='reset';
-  const label=register?'Create account':reset?'Send reset link':'Sign in';
-  const icons={
-    firstName:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
-    username:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-5 8.66"/>',
-    email:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>',
-    lock:'<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/>',
-    eye:'<path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3L21 21"/>'
-  };
-  const icon=id=>`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${icons[id]}</svg>`;
-  function field(id,title,placeholder,attributes){
-    const secret=id==='password'||id==='confirm';
-    return `<label for="${id}">${title}</label><div class="field">${icon(secret?'lock':id)}
-    <input id="${id}" name="${id}" type="${secret?'password':id==='email'?'email':'text'}" required placeholder="${placeholder}" ${attributes}>
-    ${secret?`<button type="button" class="eye" aria-label="Show ${title.toLowerCase()}" aria-controls="${id}" aria-pressed="false">${icon('eye')}</button>`:''}</div>`;
-  }
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${label} | NexusMeld Tool</title><link rel="icon" href="${logo}">
-  <style>
-  *{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:white;min-height:100svh;display:flex;padding:clamp(12px,3vw,34px);background:#100f19;color-scheme:dark}
-  body:before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse 48% 65% at 13% 6%,#9c1334,transparent 85%),radial-gradient(ellipse 52% 56% at 96% 92%,#821437,transparent 80%),linear-gradient(135deg,#271322,#10121f 55%,#210f1d);z-index:-2}
-  body:after{content:"";position:fixed;z-index:-1;inset:0;background:radial-gradient(circle at calc(50% - 216px) 26%,#ff4965,#e41548 96px,transparent 97px),radial-gradient(circle at calc(50% + 230px) 76%,#fc3157,#891634 127px,transparent 128px);opacity:.68}
-  main{margin:auto;width:min(100%,460px);min-width:0;background:linear-gradient(132deg,#ffffff14,#ffffff03),#161522b5;border:1px solid #ffffff3d;border-radius:28px;box-shadow:0 26px 75px #06031280,inset 0 1px #ffffff18;backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);padding:clamp(20px,5vw,35px)}
-  header,.brand,.field,.google,aside,.row,.remember,.eye{display:flex;align-items:center}
-  header,.row{justify-content:space-between;gap:8px;flex-wrap:wrap}.brand{gap:9px;font-size:17px;font-weight:760;letter-spacing:-.65px}
-  img{width:39px;border-radius:11px}a{color:white;font-weight:650;text-decoration:none}a:hover{text-decoration:underline}
-  header a:last-child{font-size:13px;font-weight:500;color:#f5e8ee}h1{margin:25px 0 5px;font-size:32px;letter-spacing:-1.35px;line-height:1.15}
-  p,nav,aside{margin:0;color:#e2dce6;font-size:14px}button,input{font:inherit;color:inherit}button{cursor:pointer;border:none}
-  .google{border-radius:14px;justify-content:center;gap:12px;background:#111119dd;border:1px solid #ffffff3d;min-height:49px;margin-top:22px;font-weight:600}
-  .google:hover{background:#111119;text-decoration:none}.google svg{background:white;border-radius:50%;padding:5px}
-  aside{gap:16px;font-size:13px;margin:18px 0}aside:before,aside:after{content:'';flex:1;height:1px;background:#ffffff35}
-  form>label{display:block;font-weight:550;margin:14px 0 6px;font-size:14px}
-  .field{background:#ffffff11;border:1px solid #ffffff29;border-radius:13px;padding-left:14px;color:#ded5df;gap:11px}
-  .field:focus-within{border-color:#ff7992;box-shadow:0 0 0 3px #ff587125}
-  .field input{min-width:0;width:0;flex:1;height:47px;color:white;font-size:16px;border:0;background:none;padding:0 9px 0 0;outline:none}
-  .field input::placeholder{color:#c0b9c9;font-size:14px}
-  .eye{background:none;color:inherit;justify-content:center;width:44px;height:44px;border-radius:12px}.eye:hover{background:#ffffff14}.eye[aria-pressed=false] .slash{display:none}
-  .row{font-size:13px;margin-top:16px}.remember{gap:7px;cursor:pointer}.remember input{margin:0;width:16px;height:16px;accent-color:#ea1a40}
-  .submit{display:block;width:100%;background:linear-gradient(110deg,#e41842,#ca0c33);box-shadow:0 9px 28px #ee123132;border-radius:13px;font-weight:700;height:50px;margin-top:21px}.submit:hover{filter:brightness(1.12)}button:disabled{opacity:.65}
-  nav{text-align:center;margin-top:22px}nav a,.forgot{color:#ffb2c0}small{display:block;color:#ded6e2;margin-top:6px;font-size:12px}
-  #notice:not(:empty),noscript{display:block;margin-top:16px;background:#530f27;color:#ffe8ed;border:1px solid #ff96aa66;border-radius:12px;padding:12px;font-size:14px}
-  #notice.ok:not(:empty){background:#163735;color:#cefff0;border-color:#8cf6dc50}
-  :focus-visible{outline:2px solid #ff96a9;outline-offset:3px}
-  @media(max-width:390px){main{padding:18px}.brand{font-size:15px;gap:6px}img{width:32px}header a:last-child{font-size:12px}.row{font-size:12px}h1{font-size:28px}}
-  </style></head><body><main>
-  <header><a href="/" class="brand"><img src="${logo}" alt="">NexusMeld Tool</a><a href="/">← Back to home</a></header>
-  <h1>${reset?'Reset password':label}</h1>
-  <p>${register?'Create your NexusMeld Tool account.':reset?'Enter your email and we’ll send you a reset link.':'Welcome back. Enter your details to continue.'}</p>
-  ${reset?'':`<a class="google" href="/api/invoice?action=start&amp;next=${next}">
-  <svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.74 3.27-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.15a11 11 0 0 0 0 9.88Z"/><path fill="#ea4335" d="M12 5.37c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.85 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"/></svg>Continue with Google</a><aside>or</aside>`}
-  ${key?'':'<small role="status">Email access is awaiting setup. Google sign-in is available.</small>'}
-  <noscript>Enable JavaScript to use email sign-in.</noscript>
-  <form id="account" method="post" action="/api/invoice?action=email">
-  ${register?field('firstName','First name','Your first name','autocomplete="given-name" maxlength="50"')+
-    field('username','Username','e.g. ada_works','autocomplete="nickname" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" aria-describedby="handleHelp"')+
-    '<small id="handleHelp">3–24 letters, numbers or underscores</small>':''}
-  ${field('email','Email','you@example.com','autocomplete="username" maxlength="254"')}
-  ${reset?'':field('password','Password',register?'At least 12 characters':'Enter your password',register?'minlength="12" autocomplete="new-password"':'autocomplete="current-password"')}
-  ${register?field('confirm','Confirm password','Repeat your password','autocomplete="new-password"'):reset?'':`<div class="row"><label class="remember"><input type="checkbox" id="remember" name="remember">Remember me</label><a class="forgot" href="/?action=reset&amp;next=${next}">Forgot password?</a></div>`}
-  <button type="submit" class="submit" disabled>${label}</button></form>
-  <div id="notice" role="status" aria-live="polite">${message}</div>
-  <nav>${register||reset?'Already have an account? <a href="/?action=login&amp;next='+next+'">Sign in</a>':'Don’t have an account? <a href="/?action=register&amp;next='+next+'">Create account</a>'}</nav>
-  </main><script>
-  const form=document.getElementById('account'), notice=document.getElementById('notice');
-  const register=${register},reset=${reset};
-  for(const eye of form.querySelectorAll?.('.eye')||[]){
-    eye.onclick=()=>{
-      const input=document.getElementById(eye.getAttribute('aria-controls'));
-      const reveal=input.type==='password';
-      input.type=reveal?'text':'password';
-      eye.setAttribute('aria-pressed',String(reveal));
-      eye.setAttribute('aria-label',(reveal?'Hide ':'Show ')+(input.id==='confirm'?'confirm password':'password'));
-    };
-  }
-  function show(text,ok=false){notice.className=ok?'ok':'';notice.textContent=text}
-  async function request(endpoint,data){
-    const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+endpoint+'?key=${key}',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
-    const result=await res.json();
-    if(!res.ok) throw Error(result.error?.message||'FAILED');
-    return result;
-  }
-  form.onsubmit=async event=>{
-    event.preventDefault();
-    const button=form.querySelector('.submit');
-    if(!${Boolean(key)})return show('Email access is awaiting setup. You can still continue with Google on the sign-in page.');
-    if(button.disabled)return;
-    const email=form.elements.email.value.trim(),password=form.elements.password?.value;
-    const credentials={email,password,returnSecureToken:true};
-    if(register){
-      const firstName=form.elements.firstName.value.trim().normalize('NFC');
-      const username=form.elements.username.value.trim();
-      if(firstName.length>50||!/^\\p{L}[\\p{L}\\p{M} .'’‑-]*$/u.test(firstName))
-        return show('Enter your first name using letters, spaces, periods, apostrophes or hyphens.');
-      if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))
-        return show('Choose a username with 3–24 letters, numbers or underscores.');
-      credentials.displayName=firstName+' (@'+username+')';
-    }
-    if(register && password!==document.getElementById('confirm').value)return show('The passwords do not match.');
-    button.disabled=true;
-    show('Please wait…',true);
-    let verifying=false;
-    try{
-      if(reset){
-        try{await request('sendOobCode',{requestType:'PASSWORD_RESET',email})}
-        catch(e){if(e.message!=='EMAIL_NOT_FOUND')throw e}
-        return show('If an account exists, check your inbox and spam folder for a reset link.',true);
-      }
-      const {idToken}=await request(register?'signUp':'signInWithPassword',credentials);
-      if(!idToken)throw Error();
-      form.elements.password.value='';
-      if(register)document.getElementById('confirm').value='';
-      if(!register){
-        const response=await fetch('/api/invoice?action=email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form.elements.remember?.checked?{idToken,remember:true}:{idToken})});
-        if(response.status===204){
-          try{localStorage.setItem('nexus-session-change',String(Date.now()))}catch{}
-          location.replace('/?action=dashboard');return;
-        }
-        if(response.status!==403)throw Error();
-      }
-      verifying=true;
-      await request('sendOobCode',{requestType:'VERIFY_EMAIL',idToken});
-      show('Check your inbox or spam folder. Verify your email, then return here and sign in.',true);
-      if(register)form.hidden=true;
-    }catch(e){
-      const code=e.message;
-      if(verifying)show('Your email still needs verification. Wait a few minutes and sign in again to request another link.');
-      else if(code.includes('TOO_MANY'))show('Too many attempts. Please try again later.');
-      else if(code.includes('PASSWORD_DOES_NOT_MEET')||code.includes('WEAK_PASSWORD'))show('Choose a stronger password with at least 12 characters, mixed case, numbers and symbols.');
-      else if(code==='EMAIL_EXISTS')show('Could not create this account. Try signing in or resetting your password.');
-      else if(['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND','USER_DISABLED'].includes(code))show('Could not sign in. Check your email and password.');
-      else show('Unable to complete your request. Check your connection and try again later.');
-    }finally{button.disabled=false}
-  };
-  form.querySelector('.submit').disabled=false;
-  </script></body></html>`;
-}
+const login=(message,action,key,next)=>require('../lib/auth')(message,action,key,next,logo);
 function editor({uid,expiry}) {
   const scripts = [read('engine.js'),read('app.js').replace("'nexus-meld-public-invoice-v1'", "'nexus-meld-public-invoice-v1:"+uid+"'")];
   return template.replaceAll('Nexus Meld Public Invoice Generator','NexusMeld Tool | Invoice Generator').replace('Nexus Meld <b>Public</b>','NexusMeld <b>Tool</b>').replace('Nexus Meld logo','NexusMeld Tool logo').replace('./styles.css','/styles.css')
@@ -237,7 +101,13 @@ module.exports = async function handler(req,res) {
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Content-Type','text/html; charset=utf-8');
-  const page=(status,body)=>{res.statusCode=status;res.end(body)};
+  const page=(status,body)=>{
+   if(status===200&&typeof body==='string'&&body.startsWith('<!doctype html>')&&!body.includes('id="app" hidden>')&&!body.includes('data-admin-login')&&body.includes('</style>')){
+    const script='<script type="module" src="/api/invoice?action=appearance"></script>';
+    body=body.replace('</style>',()=>'</style>'+script);
+   }
+   res.statusCode=status;res.end(body)
+  };
   const redirect=url=>{res.setHeader('Location',url);page(303,'')};
   const change=(dest="/")=>page(200,`<!doctype html><title>NexusMeld Tool</title><script>
     try{localStorage.setItem('nexus-session-change',String(Date.now()))}catch{}
@@ -256,20 +126,55 @@ module.exports = async function handler(req,res) {
   const viewKey='__Host-nm-support';
   const endView=adminCookie('',0).replace(adminKey,viewKey);
   const csrfAdmin=()=>mac('admin:'+token);
+  if(action==='appearance'&&req.method==='GET'){
+   res.setHeader('Content-Type','application/javascript');return page(200,read('pages/appearance.js'));
+  }
+  if(action==='presentation'&&req.method==='GET'){
+   res.setHeader('Content-Type','application/json');
+   try{return page(200,JSON.stringify(await admin.presentation(cookies[viewKey]?null:session?.owner)))}
+   catch{return page(503,'{}')}
+  }
+  let entry=route;
+  if((action==='admin'&&req.method==='GET')||action==='admin-start'||action==='admin-password'||query.has('code')&&cookies[flowKey]?.endsWith('.admin')||cookies[viewKey]||new URL(req.url,origin).pathname===route){
+   try{entry='/'+await admin.route()}catch{if(process.env.ADMIN_GOOGLE_EMAIL)return page(503,'Admin temporarily unavailable.')}
+  }
+  if(action==='admin-start'&&(query.get('entry')||route)!==entry)return page(404,'Page not found');
+  if(action==='admin-password'){
+   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json'||req.body?.entry!==entry)return page(403,'');
+   const {FIREBASE_API_KEY:key,ADMIN_FIREBASE_UID:uid}=process.env;
+   if(!key||!uid?.trim())return page(503,'');
+   try{
+    const {email,password}=req.body;
+    if(typeof email!=='string'||typeof password!=='string'||password.length>1024||email.trim().toLowerCase()!==process.env.ADMIN_GOOGLE_EMAIL.trim().toLowerCase())return page(401,'');
+    const request=(method,data)=>google('https://identitytoolkit.googleapis.com/v1/accounts:'+method+'?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    const result=await request('signInWithPassword',{email,password,returnSecureToken:true});
+    if(result.localId!==uid.trim()||!result.idToken)return page(401,'');
+    const user=(await request('lookup',{idToken:result.idToken})).users?.[0];
+    if(!user||user.localId!==uid.trim()||user.disabled||user.emailVerified!==true)return page(401,'');
+    const value=await admin.login({email:user.email,email_verified:true});
+    if(!value)return page(401,'');
+    res.setHeader('Set-Cookie',[endView,adminCookie(value,28800)]);
+    return page(204,'');
+   }catch{return page(401,'')}
+  }
   if(action==='admin'||new URL(req.url,origin).pathname===route){
    if(!client_id||!client_secret||!secret||secret.length<32||!process.env.ADMIN_GOOGLE_EMAIL?.trim())return page(503,'Admin access is not configured.');
    try{
     if(req.method==='GET'){
+     const requested=query.has('entry')?'/'+query.get('entry'):route;
+     if(requested!==entry)return page(404,'Page not found');
      const a=await admin.session(token);
      res.setHeader('X-Robots-Tag','noindex, nofollow');
-     return page(200,read('admin.html').replace('%%logo%%',logo).replace('%%auth%%',()=>JSON.stringify(a?{actor:a.actor,csrf:csrfAdmin(),live:a.live,remaining:Math.max(0,+new Date(a.expires)-Date.now())}:null).replaceAll('<','\\u003c')));
+     if(!a)return page(200,read('admin/login.html').replace('%%logo%%',logo).replaceAll('%%entry%%',entry));
+     const modules=['overview','users','payments','plans','exports','activity','settings','messages','earnings','design','access','customer'].map(n=>read('admin/'+n+'.js')).join('\n');
+     return page(200,read('admin.html').replace('%%modules%%',()=>modules).replace('%%css%%',()=>read('admin/theme.css')).replaceAll('%%entry%%',entry).replace('%%logo%%',logo).replace('%%auth%%',()=>JSON.stringify(a?{actor:a.actor,csrf:csrfAdmin(),live:a.live,remaining:Math.max(0,+new Date(a.expires)-Date.now())}:null).replaceAll('<','\\u003c')));
     }
     res.setHeader('Content-Type','application/json');
     if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json'||!token||req.headers['x-nm-admin']!==csrfAdmin())return page(403,'{}');
     const result=await admin.run(token,req.body||{});
     if(result.expired)return page(401,'{}');
     if(result.ok){
-     if(req.body.op==='support')res.setHeader('Set-Cookie',adminCookie('1',1800).replace(adminKey,viewKey));
+     if(req.body.op==='support')res.setHeader('Set-Cookie',adminCookie('1',28800).replace(adminKey,viewKey));
      if(req.body.op==='exit')res.setHeader('Set-Cookie',endView);
      if(req.body.op==='logout')res.setHeader('Set-Cookie',[endView,adminCookie('',0)]);
     }
@@ -280,9 +185,9 @@ module.exports = async function handler(req,res) {
    try{session=await admin.view(token)}catch{return page(503,'Support session unavailable.')}
    if(!session||action==='logout'){
     res.setHeader('Set-Cookie',endView);
-    return redirect(route);
+    return redirect(entry);
    }
-   session.csrf=csrfAdmin();
+   session.csrf=csrfAdmin();session.entry=entry;
    if(req.method!=='GET'&&!(action==='funding'&&!req.body?.type||action==='membership'&&!req.body?.buy&&!req.body?.service))return page(403,'{}');
   }else if(session?.owner && action!=='logout' && (process.env.DATABASE_URL||process.env.NEXUSMELD_DB_DATABASE_URL)&&!query.has('code')&&action!=='admin-start'){
    try{if(await admin.register(session))return page(403,'Account suspended. <form method="post" action="/api/invoice?action=logout"><button>Sign out</button></form>')}
@@ -338,7 +243,7 @@ module.exports = async function handler(req,res) {
       return page(200,JSON.stringify(result));
      }
      if(buy&&!Number.isSafeInteger(req.body.quoted))return page(400,'{}');
-     return page(200,JSON.stringify(await membership(session,{buy,request,quoted:req.body?.quoted})));
+     return page(200,JSON.stringify(await membership(session,{buy,request,quoted:req.body?.quoted,quota:req.body?.quota,months:req.body?.months})));
     }catch{return page(503,'{}')}
   }
   if(action==='funding'){
@@ -362,7 +267,7 @@ module.exports = async function handler(req,res) {
     const clear=cookie(flowKey,'',0);
     res.setHeader('Set-Cookie',clear);
     if(!state || !code_verifier || state!==query.get('state') || !query.get('code') || query.has('error'))
-      return redirect(destination==='admin'?route+'?denied=1':'/?retry=1');
+      return redirect(destination==='admin'?entry+'?denied=1':'/?retry=1');
     try{
       const token=await google('https://oauth2.googleapis.com/token',{method:'POST',
         body:new URLSearchParams({client_id,client_secret,redirect_uri:callback,grant_type:'authorization_code',
@@ -373,14 +278,14 @@ module.exports = async function handler(req,res) {
       if(!profile.sub || !profile.email || profile.email_verified!==true) throw Error();
       if(destination==='admin'){
         const value=await admin.login(profile);
-        if(!value)return redirect(route+'?denied=1');
-        res.setHeader('Set-Cookie',[clear,endView,adminCookie(value,1800)]);
-        return change(route);
+        if(!value)return redirect(entry+'?denied=1');
+        res.setHeader('Set-Cookie',[clear,endView,adminCookie(value,28800)]);
+        return change(entry);
       }
       const payload=identity('google:'+profile.sub,profile.email,profile.name);
       res.setHeader('Set-Cookie',[clear,cookie(sessionKey,payload+'.'+mac(payload),lifetime)]);
       return change('/?action=dashboard');
-    }catch{return redirect(destination==='admin'?route+'?denied=1':'/?retry=1')}
+    }catch{return redirect(destination==='admin'?entry+'?denied=1':'/?retry=1')}
   }
   if(session && ['invoice','photo','id'].includes(action)){
     let access={reason:'offline'};

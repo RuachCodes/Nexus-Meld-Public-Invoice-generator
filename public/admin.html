@@ -13,47 +13,37 @@ dialog{width:min(94%,540px);max-height:90dvh;color:inherit;background:#fffc;over
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);border-radius:14px;background:#221d31;color:white;padding:12px 20px;z-index:20}#toast:empty,[hidden]{display:none!important}.bars{display:flex;align-items:end;gap:5px;height:130px}.bar{flex:1;border-radius:8px;background:linear-gradient(#f95276,#bc0739);min-width:3px}.mobile{display:none}
 @media(max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:780px){#app{display:block;padding:12px}aside{position:static;height:auto;padding:12px;margin-bottom:12px;gap:10px}nav{display:flex;overflow:auto}nav button{flex-shrink:0;width:auto;white-space:nowrap;padding:10px}footer{display:none}.mobile{display:block;margin-left:auto}main{gap:12px}section,.card,header{padding:14px;border-radius:17px}.grid{gap:9px}.card b{font-size:18px}header{gap:6px}.brand{font-size:16px}}
+%%css%%
 </style></head><body>
-<div id="app" hidden><aside><div class="brand"><img alt="" src="%%logo%%"><div>NexusMeld<span>ADMIN PANEL</span></div><button class="mobile" data-op="logout">Sign out</button></div><nav></nav><footer><small id="actor"></small><button data-op="logout">Sign out</button></footer></aside>
-<main><header><div><small id="today"></small><h1></h1></div><div class="row"><button id="refresh">↻ Refresh</button><button id="exit" data-op="exit" hidden>End preview</button></div></header><div id="content" class="stack"></div></main></div>
-<section id="login" class="stack" hidden><h1>Admin sign in</h1><p>Use your authorised Google account to manage NexusMeld Tool.</p><a href="/api/invoice?action=admin-start" class="primary">Continue with Google</a><p id="denied"></p></section>
+<div id="app" hidden><div id="shade"></div><aside><div class="brand"><img alt="" src="%%logo%%"><div>NexusMeld<span>ADMIN PANEL</span></div><button class="mobile" id="shut">Close ×</button></div><nav aria-label="Admin navigation"></nav><footer><small id="actor"></small><button data-op="logout">Sign out</button></footer></aside>
+<main><header><button id="drawer" aria-label="Open navigation" aria-expanded="false">☰ Menu</button><div><small id="today"></small><h1></h1></div><div class="row"><button id="theme" aria-label="Change theme">☾ Dark</button><button id="refresh">↻ Refresh</button><button id="exit" data-op="exit" hidden>End preview</button></div></header><div id="content" class="stack"></div></main><div id="quicknav" aria-label="Quick navigation" role="navigation"></div></div>
 <dialog id="box"></dialog><div id="toast" role="status"></div>
 <script>
 const auth=%%auth%%,$=id=>document.getElementById(id),box=$('box'),out=$('content');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=k=>'₦'+(Number(k)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
 const date=t=>t?new Date(t).toLocaleString('en-GB',{timeZone:'Africa/Lagos',dateStyle:'medium',timeStyle:'short'}):'—';
-const tabs={home:'Overview',users:'Customers',payments:'Deposits',plans:'Subscriptions',exports:'Exports',settings:'Site controls',activity:'Audit log'};
+const tabs={home:'Overview',users:'Customers',payments:'Deposits',plans:'Subscriptions',exports:'Exports',settings:'Site controls',activity:'Audit log',earnings:'Earnings',messages:'Messages',design:'Appearance',access:'Admin route'};
 const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M4 21v-3a6 6 0 0 1 12 0v3M10 3a4 4 0 1 0 .01 0M17 4q5 3 0 6m1 4q4 1 3 7','M3 6h18v14H3zM3 6l14-4v4m4 5h-6v4h6','M3 4h18v16H3zM3 9h18M7 15h4','M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6','M4 6h6m4 0h6M10 4h4v4h-4zM4 17h10m4 0h2M14 15h4v4h-4z','M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4'];
-let tab='home',offset=0,search='',data,version=0,timeout;
+let tab=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'home',offset=0,search='',data,version=0,timeout;
 const notify=s=>{clearTimeout(timeout);$('toast').textContent=s;timeout=setTimeout(()=>$('toast').textContent='',5200)};
 async function api(op,body={}){
  const r=await fetch('/api/invoice?action=admin',{method:'POST',headers:{'Content-Type':'application/json','X-NM-Admin':auth.csrf},body:JSON.stringify({op,...body})});
- if([401,403].includes(r.status)){location.replace('/MisterNexusAdminL');throw Error('Session expired.')}
+ if([401,403].includes(r.status)){location.replace('%%entry%%');throw Error('Session expired.')}
  const result=await r.json();if(!r.ok)throw Error(result.error||'Please refresh and try again.');return result;
 }
-const labels={sales:'Plan sales',photo:'Edit Photos',invoice:'Invoices',id:'Edit ID',bank:'Virtual accounts',usdt:'USDT addresses'};
-function settings(s){
- return '<form id="settings"><section class="stack"><h2>Service availability</h2><p>Funding switches control new account and address generation. Existing deposits still settle.</p><div class="grid">'+Object.entries(labels).map(([k,v])=>'<label class="line"><input type="checkbox" name="'+k+'" '+(s[k]?'checked':'')+'> '+v+'</label>').join('')+'</div></section><section class="stack"><h2>Monthly plans</h2><p>Changes apply to future purchases. Zero exports means unlimited.</p>'+s.tiers.map((t,i)=>'<div class="row line"><b style="width:90px">'+esc(t.name)+'</b><label>Price in USD<input required type="number" min=".01" max="9999.99" step=".01" name="usd'+i+'" value="'+esc(t.usd)+'"></label><label>Exports per tool<input required type="number" min="0" max="100000" name="limit'+i+'" value="'+t.limit+'"></label></div>').join('')+'</section><section class="stack"><label>Dashboard announcement<textarea name="notice" rows="3" maxlength="500" placeholder="Leave blank to clear">'+esc(s.notice)+'</textarea></label><label>Reason for change<input name="reason" required minlength="4" maxlength="240"></label><button class="primary">Save changes</button></section></form>'
-}
-function overview(d){
- const s=d.stats;
- const cards=[['Available wallet balances',money(s.balance)],['Customers',s.users],['Active plans',s.active],['Plan revenue',money(s.sales)]];
- const values=Array.from({length:30},(_,i)=>{const day=new Date(Date.now()+3600000-(29-i)*86400000).toISOString().slice(0,10);return [day,Number(d.chart.find(x=>x.day===day)?.amount||0)]});
- const max=Math.max(1,...values.map(v=>v[1]));
- return '<div class="grid">'+cards.map(([k,v])=>'<div class="card"><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div><section class="stack"><div class="row spread"><div><h2>Wallet deposits</h2><p>Last 30 days · net credits</p></div><h2>'+money(values.reduce((n,v)=>n+v[1],0))+'</h2></div><div class="bars">'+values.map(([k,v])=>'<div class="bar" title="'+k+' · '+money(v)+'" style="height:'+Math.max(2,100*v/max)+'%;opacity:'+(v?1:.2)+'"></div>').join('')+'</div><div class="row spread"><small>'+values[0][0]+'</small><small>Today</small></div><div class="row spread line"><span>All deposits · '+money(s.funded)+'</span><span>'+s.downloads+' exports</span><span>'+s.blocked+' suspended</span></div><div class="row">'+['bank','usdt'].map(k=>'<span class="tag">'+labels[k]+' · '+(!d.ready[k]?'Unconfigured':d.settings[k]?'Enabled':'Paused')+'</span>').join('')+'</div></section>';
-}
+
+paths.push('M3 20V4m0 16h18M6 14l5-5 4 3 6-8','M3 4h18v13H9l-6 4zM7 9h10M7 13h6','M4 20l4-1 13-13-4-4L4 15zM13 6l4 4','M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3');
+const views={};
+const reasonField='<label>Reason<input required name="reason" minlength="4" maxlength="240" placeholder="What is changing and why?"></label>';
+%%modules%%
 function table(rows){
  const type=tab==='home'?'activity':tab;
- const cols={users:['Customer','Balance','Plan','Last seen','Access'],payments:['Customer','When','Method','Credited','Reference'],plans:['Customer','Plan','Paid','Expires','Used · photo / invoice'],exports:['Customer','Tool','When'],activity:['Event','When','Operator','Customer','Details']}[type];
+ const {cols,row}=views[type];
+ if(type==='users')return userCards(rows);
  const html=rows.map(r=>{
- const user=r.owner_id?'<button data-user="'+esc(r.owner_id)+'">'+esc(r.email)+'</button>':'—';
- let cells;
- if(type==='users')cells=['<b>'+esc(r.display)+'</b><br>'+user,money(r.balance),esc(r.plan||'—'),date(r.seen),r.blocked?'<span class="tag red">Suspended</span>':'<span class="tag">Active</span>'];
- if(type==='payments')cells=[user,date(r.created),+r.micros?(Number(r.micros)/1e6).toFixed(6)+' USDT':'Bank',money(r.kobo-r.fee_shortfall),esc(r.reference)];
- if(type==='plans')cells=[user,esc(r.tier),money(r.cost),date(r.expires),r.photo+' / '+r.invoice];
- if(type==='exports')cells=[user,esc(r.service),date(r.created)];
- if(type==='activity')cells=[esc(r.op),date(r.at),esc(r.actor),user,esc(r.reason)+(r.details?.delta?'<br>'+money(r.details.before)+' → '+money(r.details.after):r.details&&Object.keys(r.details).length?'<details><summary>Changes</summary><pre>'+esc(JSON.stringify(r.details,null,2))+'</pre></details>':'')];
+ const user=r.owner_id?'<button data-user="'+esc(r.owner_id)+'">'+esc(r.email)+'</button>':'Everyone';
+ const cells=row(r,user);
  return '<tr>'+cells.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
  }).join('');
  return '<div class="scroll"><table><thead><tr>'+cols.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody></table></div>'+(!rows.length?'<p>No records found.</p>':'');
@@ -61,22 +51,19 @@ function table(rows){
 async function load(){
  const v=++version;
  document.querySelector('h1').textContent=tabs[tab];
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+ document.querySelectorAll('nav button,#quicknav button[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  out.innerHTML='<section>Loading…</section>';
  try{
  const d=await api('list',{tab,offset,search});
  if(v!==version)return;
  data=d;
- if(tab==='settings'){
-  out.innerHTML=settings(d.settings);
-  $('settings').onsubmit=async e=>{
-   e.preventDefault();
-   const f=new FormData(e.target),settings={notice:f.get('notice'),tiers:d.settings.tiers.map((t,i)=>({usd:f.get('usd'+i),limit:f.get('limit'+i)}))};
-   for(const k in labels)settings[k]=f.has(k);
-   if(confirm('Apply these settings to NexusMeld?'))await mutate('settings',{settings,reason:f.get('reason')},e.target.querySelector('button'));
-  };return;
- }
+
+ if(tab==='settings')return editPlans(d.settings);
+ if(tab==='design')return design(d.settings);
+ if(tab==='access')return access(d.settings);
+ if(tab==='earnings')return earnings(d);
  out.innerHTML=(tab==='home'?overview(d):'')+'<section class="stack">'+(tab==='home'?'<h2>Recent admin activity</h2>':'<form class="row" id="filter"><input type="search" id="search" placeholder="Search '+tabs[tab].toLowerCase()+'" value="'+esc(search)+'"><button>Search</button></form>')+table(tab==='home'?d.rows.slice(0,5):d.rows)+(tab==='home'?'<button data-tab="activity">View audit log →</button>':'<div class="row spread"><button id="prev" '+(!offset?'disabled':'')+'>Previous</button><small>Page '+(1+offset/20)+'</small><button id="next" '+(!d.more?'disabled':'')+'>Next</button></div>')+'</section>';
+ if(tab==='messages')messages();
  if($('filter')){
  $('filter').onsubmit=e=>{e.preventDefault();search=$('search').value;offset=0;load()};
  $('prev').onclick=()=>{offset-=20;load()};$('next').onclick=()=>{offset+=20;load()};
@@ -88,51 +75,34 @@ async function mutate(op,body,btn){
  try{
  const r=await api(op,{...body,request:crypto.randomUUID()});
  if(r.duplicate)throw Error('Request already recorded.');
+ if(op==='route')return location.assign('/'+r.route+'#access');
  if(op==='support')return location.assign('/?action=dashboard');
- if(op==='logout'||op==='exit')return location.replace('/MisterNexusAdminL');
+ if(op==='logout'||op==='exit')return location.replace('%%entry%%');
  box.close();notify('Change recorded in the audit log.');await load();
  }catch(e){if(box.open)$('error').textContent=e.message;else notify(e.message)}
  finally{btn.disabled=false}
 }
-async function detail(owner){
- try{
- const {person:p,plan:m,recent}=await api('detail',{owner});
- const actions={credit:'Add balance',debit:'Deduct balance',support:'Open support preview',...(p.blocked?{unblock:'Restore access'}:{block:'Suspend customer'}),...(m?.active?{reset:'Reset export counters',expire:'End plan now without refund'}:{grant:'Grant free month'})};
- box.innerHTML='<div class="stack"><div class="row spread"><h2>'+esc(p.display||'Customer')+'</h2><button id="close">Close</button></div><p>'+esc(p.email)+'</p><small>Account ID · '+esc(owner)+'</small><div class="row spread line"><b>'+money(p.balance)+'</b><span class="tag">'+esc(p.plan||'No active plan')+'</span></div><small>Bank account · '+esc(p.account||'—')+' '+esc(p.beneficiary)+'<br>USDT · '+esc(p.address||'—')+'</small>'+
- (m?.active?'<p>Expires '+date(m.expires)+' WAT<br>Photo exports used · '+m.photo+' &nbsp; Invoices · '+m.invoice+'</p>':'')+
- '<form id="change"><label>Action<select id="op">'+Object.entries(actions).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label id="cash">Amount in naira<input id="amount" inputmode="decimal" type="number" min=".01" step=".01" max="999999999.99"></label><label id="grant">Plan<select id="tier">'+data.settings.tiers.map(t=>'<option>'+esc(t.name)+'</option>').join('')+'</select></label><p id="hint"></p><label>Reason<input required id="reason" minlength="4" maxlength="240" placeholder="Explain this action"></label><button class="primary" id="apply">Continue</button><p role="alert" id="error"></p></form><h2>Recent changes</h2>'+recent.map(r=>'<div class="line"><b>'+esc(r.op)+'</b> · '+date(r.at)+'<p>'+esc(r.reason)+'</p></div>').join('')+'</div>';
- $('close').onclick=()=>box.close();
- $('op').onchange=()=>{
- const op=$('op').value,monetary=['debit','credit'].includes(op);
- $('cash').hidden=!monetary;$('amount').required=monetary;$('amount').disabled=!monetary;$('grant').hidden=op!=='grant';
- $('hint').textContent=op==='support'?'Read-only view for up to 10 minutes. This affects customer pages in this browser.':op==='expire'?'This immediately ends access. No refund is issued.':'';
- $('apply').textContent=actions[op];
- };
- $('op').onchange();
- $('change').onsubmit=e=>{
- e.preventDefault();const op=$('op').value,amount=$('amount').value,tier=$('tier').value;
- const note=['credit','debit'].includes(op)?' '+money(Math.round(Number(amount)*100)):op==='grant'?' · '+tier:'';
- if(confirm(actions[op]+note+' for '+p.email+'?'))mutate(op,{owner,amount,tier,reason:$('reason').value},$('apply'));
- };
- box.showModal();
- }catch(e){notify(e.message)}
-}
-if(!auth){
- $('login').hidden=false;$('login').prepend(document.querySelector('.brand'));
- document.querySelector('.mobile').remove();
- if(location.search.includes('denied'))$('denied').textContent='Access denied. Check your authorised account.';
-}else{
- setTimeout(()=>location.replace('/MisterNexusAdminL'),auth.remaining+500);
+
+function menu(open){document.body.classList.toggle('open',open);$('drawer').setAttribute('aria-expanded',open)}
+$('drawer').onclick=()=>menu(true);$('shut').onclick=$('shade').onclick=()=>menu(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+function theme(dark){document.documentElement.classList.toggle('night',dark);$('theme').textContent=dark?'☀ Light':'☾ Dark';try{localStorage.setItem('nm-admin-mode',dark?'dark':'light')}catch{}}
+let mode;try{mode=localStorage.getItem('nm-admin-mode')}catch{}
+theme(mode?mode==='dark':matchMedia('(prefers-color-scheme:dark)').matches);
+$('theme').onclick=()=>theme(!document.documentElement.classList.contains('night'));
+addEventListener('hashchange',()=>{tab=Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'home';offset=0;search='';load()});
+ setTimeout(()=>location.replace('%%entry%%'),auth.remaining+500);
  $('app').hidden=false;$('actor').textContent=auth.actor;$('exit').hidden=!auth.live;
  $('today').textContent='NEXUSMELD  /  '+date(new Date())+' WAT';
  document.querySelector('nav').innerHTML=Object.entries(tabs).map(([k,v],i)=>'<button data-tab="'+k+'"><svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>'+v+'</button>').join('');
+ $('quicknav').innerHTML=['home','users','earnings','messages'].map((k,i)=>'<button data-tab="'+k+'"><svg viewBox="0 0 24 24"><path d="'+paths[Object.keys(tabs).indexOf(k)]+'"/></svg>'+['Home','Customers','Earnings','Messages'][i]+'</button>').join('')+'<button id="moreMenu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>More</button>';
+ $('moreMenu').onclick=()=>menu(true);
  $('refresh').onclick=load;
  document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.tab){tab=b.dataset.tab;search='';offset=0;load();window.scrollTo(0,0)}
- if(b.dataset.user)detail(b.dataset.user);
+ if(b.dataset.tab){menu(false);location.hash=b.dataset.tab;window.scrollTo(0,0)}
+ if(b.dataset.user)detail(b.dataset.user,b.dataset.action);
  if(b.dataset.op)mutate(b.dataset.op,{},b);
  });
  addEventListener('pageshow',e=>{if(e.persisted)location.reload()});load();
-}
 </script></body></html>

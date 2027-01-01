@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Admin sign in · NexusMeld</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 15% 30%,#9a194a,transparent 38%),radial-gradient(circle at 90% 90%,#483084,transparent 40%),#100f1d;color:#fff;font:15px/1.5 system-ui}main{padding:clamp(20px,5vw,38px);width:min(100%,430px);background:linear-gradient(140deg,#ffffff20,#ffffff06);border:1px solid #ffffff36;border-radius:30px;backdrop-filter:blur(24px);box-shadow:0 24px 70px #0004}img{width:42px;border-radius:12px;vertical-align:middle;margin-right:9px}h1{letter-spacing:-1px;margin-bottom:4px}p,small{color:#e0d8e9}button,input,a{font:inherit;display:block;width:100%;border-radius:13px;padding:13px;border:1px solid #fff3;color:white;background:#0d0b1b66;margin:7px 0 16px}button,a{text-align:center;text-decoration:none;cursor:pointer;font-weight:700;background:#dd163f}a{background:white;color:#201c2c}small{display:block;text-align:center;margin-bottom:12px}#denied{color:#ffc8d2}</style></head>
+<body data-admin-login><main id="login"><b><img src="%%logo%%" alt="">NexusMeld Tool</b><h1>Admin sign in</h1><p>Manage customers, plans and earnings.</p>
+<a href="/api/invoice?action=admin-start&amp;entry=%%entry%%">Continue with Google</a><small>or sign in with email</small>
+<form method="post" action="/api/invoice?action=admin-password"><label>Email<input type="email" autocomplete="username" required></label><label>Password<input type="password" autocomplete="current-password" required></label><button>Sign in</button></form><p id="denied" role="alert"></p></main>
+<script>
+const msg=document.querySelector('#denied'),form=document.querySelector('form');
+if(location.search.includes('denied'))msg.textContent='Access denied. Check the authorised Google account.';
+form.onsubmit=async e=>{
+ e.preventDefault();const [email,pw,btn]=form.elements;btn.disabled=true;
+ try{
+  const r=await fetch('/api/invoice?action=admin-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:pw.value,entry:'%%entry%%'})});
+  if(r.status===204)return location.replace('%%entry%%');
+  msg.textContent=r.status===503?'Email access is not configured. Use Google.':'Sign-in failed. Check the authorised account and password.';
+ }catch{msg.textContent='Connection error. Please retry.'}finally{btn.disabled=false;pw.value=''}
+};
+</script></body></html>

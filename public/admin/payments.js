@@ -1,0 +1,1 @@
+views.payments={cols:['Customer','When','Method','Credited','Reference'],row:(r,user)=>[user,date(r.created),+r.micros?(Number(r.micros)/1e6).toFixed(6)+' USDT':'Bank',money(r.kobo-r.fee_shortfall),esc(r.reference)]};

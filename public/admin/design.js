@@ -1,0 +1,9 @@
+function design(s){
+ out.innerHTML='<section class="stack"><h2>Customer website</h2><p>Customise the page background, brand accents and glass cards. Exported artwork and invoice colours stay unchanged.</p><form id="appearance"><div class="row"><label>Accent<input type="color" name="accent" value="'+esc(s.accent)+'"></label><label>Light background<input type="color" name="surface" value="'+esc(s.surface)+'"></label></div><label>Website font<select name="font">'+['system-ui','Arial','Trebuchet MS','Georgia','Verdana'].map(v=>'<option '+(s.font===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Home headline<input name="headline" maxlength="60" placeholder="Edit photos." value="'+esc(s.headline)+'"></label><label>Highlighted line<input name="subline" maxlength="60" placeholder="Create invoices." value="'+esc(s.subline)+'"></label><label>Intro text<textarea maxlength="250" name="description" placeholder="Leave blank to use the original text">'+esc(s.description)+'</textarea></label><label>Card corners<input type="range" min="0" max="36" name="radius" value="'+s.radius+'"></label><label>Card opacity<input type="range" min="40" max="100" name="glass" value="'+s.glass+'"></label><div id="sample"><div><b>NexusMeld Tool</b><span>Choose Plan</span></div></div>'+reasonField+'<button class="primary">Publish appearance</button></form></section>';
+ const f=$('appearance');
+ f.oninput=()=>{
+  const {surface,accent,radius,glass,font}=Object.fromEntries(new FormData(f));
+  const c=$('sample');c.style.fontFamily=font;c.style.backgroundColor=surface;c.firstChild.style.backgroundColor='rgba(255,255,255,'+glass/100+')';c.firstChild.style.borderRadius=radius+'px';c.querySelector('span').style.backgroundColor=accent
+ };
+ f.oninput();f.onsubmit=e=>{e.preventDefault();mutate('design',Object.fromEntries(new FormData(f)),e.submitter)};
+}

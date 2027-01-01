@@ -1,0 +1,1 @@
+views.activity={cols:['Event','When','Operator','Customer','Details'],row:(r,user)=>[esc(r.op),date(r.at),esc(r.actor),user,esc(r.reason)+(r.details?.delta?'<br>'+money(r.details.before)+' → '+money(r.details.after):r.details&&Object.keys(r.details).length?'<details><summary>Changes</summary><pre>'+esc(JSON.stringify(r.details,null,2))+'</pre></details>':'')]};

@@ -1,0 +1,4 @@
+function earnings(d){
+ const totals=[['Today','today'],['Last 7 days','week'],['This month','month_total'],['All time','total']];
+ out.innerHTML='<div class="grid">'+totals.map(([label,k])=>'<div class="card"><small>'+label+'</small><b>'+money(d.earnings.reduce((a,r)=>a+Number(r[k]),0))+'</b></div>').join('')+'</div><section class="stack"><h2>Revenue by plan</h2><p>Gross paid subscriptions in naira. Free grants, adjustments and deposits are excluded. Dates use Lagos time.</p><div class="scroll">'+d.earnings.map(r=>'<div class="line"><div class="row spread"><b>'+esc(r.tier)+' · '+r.purchases+' sales</b><b>'+money(r.total)+'</b></div><progress value="'+r.total+'" max="'+d.stats.sales+'"></progress></div>').join('')+(!d.earnings.length?'<p>No paid subscriptions yet.</p>':'')+'</div><button data-tab="plans">View subscriptions →</button></section>'
+}
