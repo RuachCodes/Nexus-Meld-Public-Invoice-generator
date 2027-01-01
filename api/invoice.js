@@ -38,51 +38,81 @@ function getSession(token='') {
   return Number(expiry)>now() ? {uid,expiry:Number(expiry)} : null;
 }
 function login(message,action,key,next) {
-  const register=action==='register', reset=action==='reset';
-  const heading=register?'Create your account':reset?'Reset your password':'Welcome back';
+  const register=action==='register',reset=action==='reset';
   const label=register?'Create account':reset?'Send reset link':'Sign in';
+  const icons={
+    firstName:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
+    username:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-5 8.66"/>',
+    email:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>',
+    lock:'<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/>',
+    eye:'<path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3L21 21"/>'
+  };
+  const icon=id=>`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${icons[id]}</svg>`;
+  function field(id,title,placeholder,attributes){
+    const secret=id==='password'||id==='confirm';
+    return `<label for="${id}">${title}</label><div class="field">${icon(secret?'lock':id)}
+    <input id="${id}" name="${id}" type="${secret?'password':id==='email'?'email':'text'}" required placeholder="${placeholder}" ${attributes}>
+    ${secret?`<button type="button" class="eye" aria-label="Show ${title.toLowerCase()}" aria-controls="${id}" aria-pressed="false">${icon('eye')}</button>`:''}</div>`;
+  }
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${label} | NexusMeld Tool</title><link rel="icon" href="${logo}">
   <style>
-  *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui;color:#22222b;background:#f6f5f7;display:grid;place-items:center;min-height:100svh;padding:16px}
-  main{background:white;width:min(100%,444px);padding:clamp(20px,5vw,36px);border:1px solid #e7e6ec;border-radius:22px;box-shadow:0 20px 60px #24233110}
-  header{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:750}img{width:40px;border-radius:10px}
-  h1{font-size:clamp(24px,6vw,30px);letter-spacing:-1px;margin:24px 0 5px;line-height:1.2}
-  p,footer{margin:0;color:#626270}a{color:#b2102b;text-decoration:none;font-weight:650}a:hover{text-decoration:underline}
-  label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
-  input,button,.google{width:100%;font:inherit;border:1px solid #d3d2db;border-radius:10px;padding:12px;background:white;color:inherit}
-  input{font-size:16px}button,.google{cursor:pointer;display:block;text-align:center;font-weight:650}
-  button{background:#c81532;color:white;border:none;margin:18px 0 0}button:hover{background:#a60f29}button:disabled{opacity:.6}
-  :focus-visible{outline:3px solid #be1638;outline-offset:2px}
-  .forgot{display:block;text-align:right;margin-top:8px;font-size:14px}
-  aside{display:flex;align-items:center;gap:12px;margin:16px 0;color:#646472;font-size:13px}
-  aside:before,aside:after{content:'';flex:1;height:1px;background:#e2e1e6}
-  nav{text-align:center;margin-top:18px;font-size:14px}
-  footer{font-size:13px;margin-top:20px;border-top:1px solid #eee;padding-top:14px}
-  #notice:not(:empty){padding:12px;background:#fff1f3;color:#931129;border-radius:10px;margin-top:16px;font-size:14px}
-  #notice.ok{background:#eaf8f1;color:#175638}
-  </style></head><body><main><a href="/" style="color:inherit"><header><img src="${logo}" alt="">NexusMeld Tool</header></a>
-  <h1>${heading}</h1>
-  <p>${register?'Use your email to start creating invoices.':reset?'Enter your email to request a password reset.':'Sign in to create your invoice.'}</p>
+  *{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:white;min-height:100svh;display:flex;padding:clamp(12px,3vw,34px);background:#100f19;color-scheme:dark}
+  body:before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse 48% 65% at 13% 6%,#9c1334,transparent 85%),radial-gradient(ellipse 52% 56% at 96% 92%,#821437,transparent 80%),linear-gradient(135deg,#271322,#10121f 55%,#210f1d);z-index:-2}
+  body:after{content:"";position:fixed;z-index:-1;inset:0;background:radial-gradient(circle at calc(50% - 216px) 26%,#ff4965,#e41548 96px,transparent 97px),radial-gradient(circle at calc(50% + 230px) 76%,#fc3157,#891634 127px,transparent 128px);opacity:.68}
+  main{margin:auto;width:min(100%,460px);min-width:0;background:linear-gradient(132deg,#ffffff14,#ffffff03),#161522b5;border:1px solid #ffffff3d;border-radius:28px;box-shadow:0 26px 75px #06031280,inset 0 1px #ffffff18;backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);padding:clamp(20px,5vw,35px)}
+  header,.brand,.field,.google,aside,.row,.remember,.eye{display:flex;align-items:center}
+  header,.row{justify-content:space-between;gap:8px;flex-wrap:wrap}.brand{gap:9px;font-size:17px;font-weight:760;letter-spacing:-.65px}
+  img{width:39px;border-radius:11px}a{color:white;font-weight:650;text-decoration:none}a:hover{text-decoration:underline}
+  header a:last-child{font-size:13px;font-weight:500;color:#f5e8ee}h1{margin:25px 0 5px;font-size:32px;letter-spacing:-1.35px;line-height:1.15}
+  p,nav,aside{margin:0;color:#e2dce6;font-size:14px}button,input{font:inherit;color:inherit}button{cursor:pointer;border:none}
+  .google{border-radius:14px;justify-content:center;gap:12px;background:#111119dd;border:1px solid #ffffff3d;min-height:49px;margin-top:22px;font-weight:600}
+  .google:hover{background:#111119;text-decoration:none}.google svg{background:white;border-radius:50%;padding:5px}
+  aside{gap:16px;font-size:13px;margin:18px 0}aside:before,aside:after{content:'';flex:1;height:1px;background:#ffffff35}
+  form>label{display:block;font-weight:550;margin:14px 0 6px;font-size:14px}
+  .field{background:#ffffff11;border:1px solid #ffffff29;border-radius:13px;padding-left:14px;color:#ded5df;gap:11px}
+  .field:focus-within{border-color:#ff7992;box-shadow:0 0 0 3px #ff587125}
+  .field input{min-width:0;width:0;flex:1;height:47px;color:white;font-size:16px;border:0;background:none;padding:0 9px 0 0;outline:none}
+  .field input::placeholder{color:#c0b9c9;font-size:14px}
+  .eye{background:none;color:inherit;justify-content:center;width:44px;height:44px;border-radius:12px}.eye:hover{background:#ffffff14}.eye[aria-pressed=false] .slash{display:none}
+  .row{font-size:13px;margin-top:16px}.remember{gap:7px;cursor:pointer}.remember input{margin:0;width:16px;height:16px;accent-color:#ea1a40}
+  .submit{display:block;width:100%;background:linear-gradient(110deg,#e41842,#ca0c33);box-shadow:0 9px 28px #ee123132;border-radius:13px;font-weight:700;height:50px;margin-top:21px}.submit:hover{filter:brightness(1.12)}button:disabled{opacity:.65}
+  nav{text-align:center;margin-top:22px}nav a,.forgot{color:#ffb2c0}small{display:block;color:#ded6e2;margin-top:6px;font-size:12px}
+  #notice:not(:empty),noscript{display:block;margin-top:16px;background:#530f27;color:#ffe8ed;border:1px solid #ff96aa66;border-radius:12px;padding:12px;font-size:14px}
+  #notice.ok:not(:empty){background:#163735;color:#cefff0;border-color:#8cf6dc50}
+  :focus-visible{outline:2px solid #ff96a9;outline-offset:3px}
+  @media(max-width:390px){main{padding:18px}.brand{font-size:15px;gap:6px}img{width:32px}header a:last-child{font-size:12px}.row{font-size:12px}h1{font-size:28px}}
+  </style></head><body><main>
+  <header><a href="/" class="brand"><img src="${logo}" alt="">NexusMeld Tool</a><a href="/">← Back to home</a></header>
+  <h1>${reset?'Reset password':label}</h1>
+  <p>${register?'Create your NexusMeld Tool account.':reset?'Enter your email and we’ll send you a reset link.':'Welcome back. Enter your details to continue.'}</p>
+  ${reset?'':`<a class="google" href="/api/invoice?action=start&amp;next=${next}">
+  <svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.74 3.27-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.15a11 11 0 0 0 0 9.88Z"/><path fill="#ea4335" d="M12 5.37c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.85 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"/></svg>Continue with Google</a><aside>or</aside>`}
+  ${key?'':'<small role="status">Email access is awaiting setup. Google sign-in is available.</small>'}
+  <noscript>Enable JavaScript to use email sign-in.</noscript>
+  <form id="account" method="post" action="/api/invoice?action=email">
+  ${register?field('firstName','First name','Your first name','autocomplete="given-name" maxlength="50"')+
+    field('username','Username','e.g. ada_works','autocomplete="nickname" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" aria-describedby="handleHelp"')+
+    '<small id="handleHelp">3–24 letters, numbers or underscores</small>':''}
+  ${field('email','Email','you@example.com','autocomplete="username" maxlength="254"')}
+  ${reset?'':field('password','Password',register?'At least 12 characters':'Enter your password',register?'minlength="12" autocomplete="new-password"':'autocomplete="current-password"')}
+  ${register?field('confirm','Confirm password','Repeat your password','autocomplete="new-password"'):reset?'':`<div class="row"><label class="remember"><input type="checkbox" id="remember" name="remember">Remember me</label><a class="forgot" href="/?action=reset&amp;next=${next}">Forgot password?</a></div>`}
+  <button type="submit" class="submit" disabled>${label}</button></form>
   <div id="notice" role="status" aria-live="polite">${message}</div>
-  ${key?`<form id="account" method="post" action="/api/invoice?action=email">
-  ${register?`<label for="firstName">First name</label>
-  <input id="firstName" name="firstName" autocomplete="given-name" required maxlength="50" placeholder="Your first name">
-  <label for="username">Username</label>
-  <input id="username" name="username" autocomplete="nickname" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="24" aria-describedby="handleHelp" placeholder="e.g. ada_works">
-  <small id="handleHelp">Use 3–24 letters, numbers or underscores. Sign in with your email.</small>`:''}
-  <label for="email">Email address</label><input id="email" name="email" type="email" required maxlength="254" autocomplete="username" placeholder="you@example.com">
-  ${reset?'':`<label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="${register?'new':'current'}-password" ${register?'minlength="12" placeholder="At least 12 characters"':''}>
-  ${register?'<label for="confirm">Confirm password</label><input id="confirm" type="password" required autocomplete="new-password">':'<a class="forgot" href="/?action=reset&amp;next='+next+'">Forgot password?</a>'}`}
-  <button type="submit">${label}</button></form>
-  <nav>${register||reset?'Already have an account? <a href="/?action=login&amp;next='+next+'">Sign in</a>':'New here? <a href="/?action=register&amp;next='+next+'">Create account</a>'}</nav>
-  <aside>or</aside>`:'<br>'}
-  <a class="google" href="/api/invoice?action=start&next=${next}">Continue with Google</a>
-  <footer>Drafts stay in this browser. Use the same sign-in method to find them again.</footer>
-  </main>${key?`<script>
+  <nav>${register||reset?'Already have an account? <a href="/?action=login&amp;next='+next+'">Sign in</a>':'Don’t have an account? <a href="/?action=register&amp;next='+next+'">Create account</a>'}</nav>
+  </main><script>
   const form=document.getElementById('account'), notice=document.getElementById('notice');
   const register=${register},reset=${reset};
+  for(const eye of form.querySelectorAll?.('.eye')||[]){
+    eye.onclick=()=>{
+      const input=document.getElementById(eye.getAttribute('aria-controls'));
+      const reveal=input.type==='password';
+      input.type=reveal?'text':'password';
+      eye.setAttribute('aria-pressed',String(reveal));
+      eye.setAttribute('aria-label',(reveal?'Hide ':'Show ')+(input.id==='confirm'?'confirm password':'password'));
+    };
+  }
   function show(text,ok=false){notice.className=ok?'ok':'';notice.textContent=text}
   async function request(endpoint,data){
     const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+endpoint+'?key=${key}',{
@@ -93,7 +123,8 @@ function login(message,action,key,next) {
   }
   form.onsubmit=async event=>{
     event.preventDefault();
-    const button=form.querySelector('button');
+    const button=form.querySelector('.submit');
+    if(!${Boolean(key)})return show('Email access is awaiting setup. You can still continue with Google on the sign-in page.');
     if(button.disabled)return;
     const email=form.elements.email.value.trim(),password=form.elements.password?.value;
     const credentials={email,password,returnSecureToken:true};
@@ -121,7 +152,7 @@ function login(message,action,key,next) {
       form.elements.password.value='';
       if(register)document.getElementById('confirm').value='';
       if(!register){
-        const response=await fetch('/api/invoice?action=email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken})});
+        const response=await fetch('/api/invoice?action=email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form.elements.remember?.checked?{idToken,remember:true}:{idToken})});
         if(response.status===204){
           try{localStorage.setItem('nexus-session-change',String(Date.now()))}catch{}
           location.replace('/?action=${next}');return;
@@ -142,7 +173,8 @@ function login(message,action,key,next) {
       else show('Unable to complete your request. Check your connection and try again later.');
     }finally{button.disabled=false}
   };
-  </script>`:''}</body></html>`;
+  form.querySelector('.submit').disabled=false;
+  </script></body></html>`;
 }
 function editor({uid,expiry}) {
   const scripts = [read('engine.js'),read('app.js').replace("'nexus-meld-public-invoice-v1'", "'nexus-meld-public-invoice-v1:"+uid+"'")];
@@ -215,7 +247,8 @@ module.exports = async function handler(req,res) {
         return page(401,'');
       if(user.emailVerified!==true||claims.email_verified!==true)return page(403,'');
       const payload=mac('firebase:'+project+':'+user.localId)+'.'+(now()+lifetime);
-      res.setHeader('Set-Cookie',[cookie(flowKey,'',0),cookie(sessionKey,payload+'.'+mac(payload),lifetime)]);
+      const signed=cookie(sessionKey,payload+'.'+mac(payload),lifetime);
+      res.setHeader('Set-Cookie',[cookie(flowKey,'',0),req.body.remember===true?signed:signed.split('; Max-Age=')[0]]);
       return page(204,'');
     }catch(e){return page(e instanceof SyntaxError?401:503,'')}
   }
@@ -248,5 +281,5 @@ module.exports = async function handler(req,res) {
     }catch{return redirect('/?retry=1')}
   }
   if(session)return page(200,next==='photo'?shell('photo',session):editor(session));
-  return page(200,login(query.has('retry')?'Sign-in was interrupted. Please try again.':'',enabled?action:null,enabled?key:null,next));
+  return page(200,login(query.has('retry')?'Sign-in was interrupted. Please try again.':'',action,enabled?key:'',next));
 };
