@@ -100,9 +100,9 @@ window.renderHub=({page,name,icon,el,link})=>{
    el('fund').innerHTML='<section><h2>Fund Wallet with USDT</h2><div class="box row rate">Fixed conversion rate <strong>'+cash(d.rate*100).replace('.00','')+' = 1 USDT</strong></div>'+
    (d.address?'<div class="box"><small>Your USDT TRC20 (TRON) deposit address</small><code id="address"></code></div><button id="copy">Copy USDT TRC20 Address</button>':form(d.usdtReady))+
    '<p style="margin-top:15px"><b>Network · USDT TRC20 (TRON)</b><br>Only send USDT on TRON. Other networks may result in lost funds. Confirmed deposits are converted to naira at the rate above.</p>'+
-   (Number(d.remaining)?'<div class="notice">A one-time ₦1,000 fee applies to your first USDT deposit. Any unpaid portion carries over to your next USDT deposit. Remaining fee <b>'+cash(d.remaining)+'</b>.</div>':'')+'</section>';
+   (Number(d.remaining)?'<div class="notice">A one-time ₦1,000 fee applies to your first USDT deposit. If the converted amount is below ₦1,000, the difference comes from your main wallet and may make your balance negative.</div>':'')+'</section>';
    if(d.address)el('address').textContent=d.address;
-   el('side').innerHTML='<section><h2>Your USDT Funding</h2>'+box('Total USDT Funded',tokens(d.funded))+box('Total Naira Credited',cash(d.credited))+'<button id="reload">↻ Refresh</button></section>'+history;
+   el('side').innerHTML='<section><h2>Your USDT Funding</h2>'+box('Total USDT Funded',tokens(d.funded))+box('Total Naira Converted (before fee)',cash(d.credited))+'<button id="reload">↻ Refresh</button></section>'+history;
    el('reload').onclick=()=>load();
   }
   if(el('copy'))el('copy').onclick=async e=>{
@@ -121,7 +121,7 @@ window.renderHub=({page,name,icon,el,link})=>{
   const area=el('history');
   if(!d.rows.length&&!offset)area.innerHTML='<p>No successful '+(coin?'USDT ':'')+'deposits yet.</p>';
   d.rows.forEach((r,i)=>{
-   area.insertAdjacentHTML('beforeend','<article><div class="row"><b>'+(offset+i+1)+'. '+(Number(r.micros)?tokens(r.micros):'Bank transfer')+'</b><strong>+'+cash(r.kobo)+'</strong></div><small>'+new Date(r.created).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})+' WAT'+(Number(r.fee)?' · Fee '+cash(r.fee):'')+'</small></article>');
+   area.insertAdjacentHTML('beforeend','<article><div class="row"><b>'+(offset+i+1)+'. '+(Number(r.micros)?tokens(r.micros):'Bank transfer')+'</b><strong>'+(Number(r.kobo)<0?'−':'+')+cash(Math.abs(Number(r.kobo)))+'</strong></div><small>'+new Date(r.created).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})+' WAT'+(Number(r.fee)?' · Fee '+cash(r.fee):'')+'</small></article>');
   });
   if(d.more){area.insertAdjacentHTML('beforeend','<button id="more">Load more</button>');el('more').onclick=()=>load({offset:offset+d.rows.length})}
  }
